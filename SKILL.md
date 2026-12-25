@@ -40,6 +40,26 @@ metadata:
 
 Read only the relevant guide below, in one language. Reuse verified facts and
 existing previews for the same request. Recheck changed sources or uncertain claims.
+Before searching, use the brief and earlier answers. For a clear request
+(such as a specific shot), start directly. For an open theme, ask once in
+the user's language, only about missing choices that affect the search.
+Wait for their reply before probing or downloading. Accept partial answers.
+
+- Offer a visible action anyone can read, a reference that relies on knowing
+  a story or character, or both (default). Offer unrestricted origin (default),
+  Chinese, international or named works and formats.
+- Include quick (3, fastest), standard (6, balanced) and deep (9, more variety)
+  in the same prompt if unspecified. Never interrupt just to ask about mode.
+  Ask optionally about readers only when cultural references are in scope.
+- Offer “你直接帮我决定” / “Choose for me”. Fill unspecified choices with
+  defaults, assume general readers and proceed. Keep explicit constraints and
+  editorial approvals. Apply the chosen mode to grab, frames and shortlist.
+- In mixed searches, aim for 3 of each in standard, split other targets
+  roughly evenly, and adjust for quality without double-counting. Label each
+  group. An obscure title can work visually. For references prefer stories
+  familiar to the audience and explain the connection without assuming
+  everyone knows it. See [examples](references/workflow.md).
+
 Translate feelings into visible cues. For a named scene, speaker or line verify
 the title, year, episode and wording first. Follow [fact-check](references/fact-check.md).
 

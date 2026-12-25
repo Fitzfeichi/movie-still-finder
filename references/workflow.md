@@ -5,6 +5,20 @@
 Self-contained SOP. An agent that reads only this file and `SKILL.md` can run a
 complete job. Other reference files add detail on demand.
 
+## One short clarification when needed
+
+For “Find a still about rebellion”, offer a visible act of defiance, a
+recognizable character such as Nezha, or both. Ask about origin and scope
+(quick 3, standard 6, deep 9) together. Readers are optional for references.
+Allow “Choose for me” or a partial reply.
+
+- “Chinese, quick, visual only” means up to three readable acts of defiance.
+  Skip audience questions. Ordinary disagreement alone may miss the brief.
+- “Choose for me” with no constraints means general readers, any origin,
+  three visual and three cultural picks. State this briefly and start.
+- For an exact shot in deep mode, skip clarification and stop at a verified
+  match. Nine is a target for open searches.
+
 ## Before you start: classify the request
 
 | Type | First route | Fallback |
