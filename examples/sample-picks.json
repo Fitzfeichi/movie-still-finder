@@ -8,14 +8,14 @@
       "as": "01_two_people_apart.jpg",
       "film": "Example Film (2009)",
       "note": "Wide frame, plenty of empty space for a title overlay.",
-      "processed": "none"
+      "edited_file": "clean.jpg"
     },
     {
       "id": "p1_07",
       "as": "02_quiet_after_the_argument.jpg",
       "film": "Example Film (2009)",
       "note": "Backup with stronger facial detail.",
-      "processed": "cropped 100px from bottom to remove burned-in subtitle"
+      "processed": "none"
     }
   ]
 }

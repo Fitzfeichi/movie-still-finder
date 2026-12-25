@@ -271,9 +271,11 @@ def cmd_crop(a) -> int:
         print(f"No such image: {src}", file=sys.stderr)
         return 1
     dest = Path(a.output) if a.output else src.with_name(src.stem + "_clean.jpg")
-    result = lib.crop_bottom(_open_rgb(src), a.bottom)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    result.save(dest, quality=92)
+    original = _open_rgb(src)
+    if not 0 < a.bottom < original.height:
+        raise ValueError("Crop must remove fewer rows than the image height and at least one row.")
+    result = lib.crop_bottom(original, a.bottom)
+    lib.save_edit(src, dest, result, f"cropped {a.bottom}px bottom", quality=92)
     print(f"[crop] {dest} {result.size} (removed {a.bottom}px from bottom)")
     print("Re-open it visually: some films place subtitles higher.")
     return 0
@@ -287,13 +289,12 @@ def cmd_subtitle(a) -> int:
     dest = Path(a.output) if a.output else src.with_name(src.stem + "_subtitled.png")
     result = lib.composite_subtitle(_open_rgb(src), a.text,
                                     second_line=a.second_line, font_path=a.font)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    result.save(dest)
+    lib.save_edit(src, dest, result, "subtitle composited")
     print(f"[subtitle] {dest} {result.size}")
     print("LABEL AS COMPOSITED: this subtitle is not present in the original frame.")
     if a.note:
         print(f"[note] {a.note}")
-    print('Record it in picks.json, e.g. "processed": "subtitle composited".')
+    print('Set edited_file in picks.json to the output path relative to the workspace.')
     return 0
 
 

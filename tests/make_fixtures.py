@@ -65,11 +65,11 @@ def build(out: Path, count: int = 12) -> dict:
         "picks": [
             {"id": "p1_02", "as": "01_frame_two.jpg",
              "film": "Synthetic Frame A (2026)",
-             "note": "second numbered cell", "processed": "none"},
+             "note": "second numbered cell", "edited_file": "clean.jpg"},
             {"id": "p1_07", "as": "02_frame_seven.jpg",
              "film": "Synthetic Frame B (2026)",
              "note": "seventh numbered cell",
-             "processed": "cropped 100px bottom"},
+             "processed": "none"},
         ],
     }
     (out / "picks.json").write_text(json.dumps(picks, ensure_ascii=False, indent=2),

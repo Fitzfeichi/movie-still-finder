@@ -138,6 +138,42 @@ def main() -> int:
         check(len(sorted(candidates.glob("*.jpg"))) == 12,
               "no source candidate was deleted by any command")
 
+        original = candidates / "p1_02.jpg"
+        for folder, manifest in ((delivery_min, m), (delivery_ed, m2)):
+            first, second = manifest["items"]
+            check((folder / first["file"]).read_bytes() == clean.read_bytes()
+                  and (first["width"], first["height"]) == (1280, 620)
+                  and first["processed"] == ["cropped 100px bottom"]
+                  and first["source_image"] == (FIXTURES / "images/f002.jpg").as_uri(),
+                  "selected crop, dimensions, processing and source agree")
+            check((folder / second["file"]).read_bytes() == (candidates / "p1_07.jpg").read_bytes(),
+                  "unmodified pick delivers the original")
+        check(original.read_bytes() == (FIXTURES / "images/f002.jpg").read_bytes()
+              == (delivery_ed / "all-candidates/source_01/p1_02.jpg").read_bytes(),
+              "original preserved in both work and delivery")
+        trial = tmp / "trial.json"
+        for change, error in [
+            ({"edited_file": "missing.jpg"}, "Missing edited image"),
+            ({"edited_file": "clean.jpg"}, "does not match candidate"),
+            ({"processed": "cropped 100px bottom"}, "specify edited_file"),
+            ({"edited_file": "../outside.jpg"}, "inside the workspace"),
+        ]:
+            trial.write_text(json.dumps({"picks": [{"id": "p1_02"}, {"id": "p1_07", **change}]}),
+                             encoding="utf-8")
+            bad = run("deliver", work, "--picks", trial, "--out", tmp / "bad", expect=1)
+            check(error in bad.stderr and not (tmp / "bad/selected").exists(), error)
+        trial.write_text(json.dumps({"picks": [{"id": "p1_02", "edited_file": sub.name}]}),
+                         encoding="utf-8")
+        run("deliver", work, "--picks", trial, "--out", tmp / "chain")
+        check((tmp / "chain/selected" / sub.name).read_bytes() == sub.read_bytes(),
+              "later edit of a crop retains the original association")
+        clean.write_bytes(original.read_bytes())
+        bad = run("deliver", work, "--picks", picks, "--out", tmp / "bad", expect=1)
+        check("does not match its record" in bad.stderr, "replaced crop rejected")
+        run("crop", original, "--bottom", "100", "-o", original, expect=1)
+        check(original.read_bytes() == (FIXTURES / "images/f002.jpg").read_bytes(),
+              "in-place crop rejected")
+
         # Reuse one workspace and the same candidate ID across different sources.
         reuse = tmp / "reuse"
         gallery = tmp / "gallery.html"

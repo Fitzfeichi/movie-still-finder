@@ -350,6 +350,52 @@ def build_cover_compare(selected: list[tuple[Path, str]], cfg: dict, out: Path) 
     return out
 
 
+def _digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _edit_record(path: Path) -> dict:
+    record = path.with_name(path.name + ".edit.json")
+    if not path.is_file() or not record.is_file():
+        raise ValueError(f"Missing edited image or edit record: {path}. Re-run crop or subtitle.")
+    data = json.loads(record.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or data.get("output_sha256") != _digest(path):
+        raise ValueError(f"Edited image does not match its record: {path}")
+    return data
+
+
+def save_edit(src: Path, dest: Path, image: Image.Image, step: str, **options) -> None:
+    """Keep the original identity through a chain of edits."""
+    if src.resolve() == dest.resolve() or (dest.exists() and src.samefile(dest)):
+        raise ValueError("Choose a different output file to preserve the original.")
+    if dest.parent.name == "candidates" and dest.exists() and not dest.with_name(dest.name + ".edit.json").exists():
+        raise ValueError("Cannot overwrite an original candidate.")
+    if src.with_name(src.name + ".edit.json").exists():
+        record = _edit_record(src)
+    else:
+        record = {"original_sha256": _digest(src), "steps": []}
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    image.save(dest, **options)
+    record["steps"].append(step)
+    record["output_sha256"] = _digest(dest)
+    write_manifest(dest.with_name(dest.name + ".edit.json"), record)
+
+
+def _selected_version(work: Path, original: Path, pick: dict) -> tuple[Path, list]:
+    if "edited_file" not in pick:
+        if pick.get("processed") not in (None, "", "none", [], ["none"]):
+            raise ValueError(f"{original.name}: specify edited_file for a processed pick")
+        return original, ["none"]
+    relative = Path(str(pick["edited_file"]))
+    edited = (work / relative).resolve()
+    if relative.is_absolute() or work.resolve() not in edited.parents or edited.suffix.lower() not in IMAGE_SUFFIXES:
+        raise ValueError("edited_file must point to an image inside the workspace")
+    record = _edit_record(edited)
+    if record.get("original_sha256") != _digest(original) or not record.get("steps"):
+        raise ValueError(f"{edited.name} does not match candidate {original.name}")
+    return edited, record["steps"]
+
+
 def deliver(work: Path, picks_path: Path, profile: dict, out: Path) -> dict:
     """Copy picks into a delivery. Every candidate is kept; nothing is removed."""
     work, out = Path(work), Path(out)
@@ -361,16 +407,24 @@ def deliver(work: Path, picks_path: Path, profile: dict, out: Path) -> dict:
     by_id = {item["id"]: item for item in work_manifest.get("items", []) if item.get("ok")}
     cand_dir = work / "candidates"
     selected_dir = out / "selected"
-    selected_dir.mkdir(parents=True, exist_ok=True)
+    planned = []
+    names = set()
 
     items, chosen_paths, warnings = [], [], []
     for pick in picks_data.get("picks", []):
         cid = str(pick["id"])
         src = _find_candidate(cand_dir, cid)
         if src is None:
-            warnings.append(f"pick {cid!r} not found in {cand_dir}")
-            continue
+            raise ValueError(f"pick {cid!r} not found in {cand_dir}")
+        src, processed = _selected_version(work, src, pick)
         name = pick.get("as") or src.name
+        if Path(name).name != name or name.casefold() in names:
+            raise ValueError(f"Invalid or duplicate delivery filename: {name}")
+        names.add(name.casefold())
+        planned.append((pick, cid, src, processed, name))
+
+    selected_dir.mkdir(parents=True, exist_ok=True)
+    for pick, cid, src, processed, name in planned:
         dst = selected_dir / name
         shutil.copy2(src, dst)
         src_meta = by_id.get(cid, {})
@@ -378,7 +432,6 @@ def deliver(work: Path, picks_path: Path, profile: dict, out: Path) -> dict:
             w, h = im.size
         if w < int(rules.get("min_width", 0)):
             warnings.append(f"{name}: width {w}px is below min_width {rules.get('min_width')}")
-        processed = pick.get("processed", "none")
         items.append({
             "id": cid,
             "file": f"selected/{name}",
@@ -387,7 +440,8 @@ def deliver(work: Path, picks_path: Path, profile: dict, out: Path) -> dict:
             "film": pick.get("film", "unknown"),
             "width": w,
             "height": h,
-            "processed": [processed] if isinstance(processed, str) else processed,
+            "processed": processed,
+            "edited_file": pick.get("edited_file"),
             "subtitle_composited": "subtitle" in str(processed).lower(),
             "note": pick.get("note", ""),
         })

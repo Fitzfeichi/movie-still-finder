@@ -75,6 +75,9 @@ python scripts/still.py deliver ./work --picks examples/sample-picks.json \
   --profile profiles/minimal.json --out ./delivery
 ```
 
+For an edited pick, set `edited_file` in picks.json relative to the work directory
+(e.g. `clean.jpg` for `p1_02` above). Keep its .edit.json file. Omit the field for originals.
+
 Always run `probe` first: source availability drifts. For a fully offline run,
 see section D of `examples/quickstart.md`. `--image-referer` is normally the
 site root, not the article URL.
