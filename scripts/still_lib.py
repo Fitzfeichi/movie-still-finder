@@ -7,6 +7,8 @@ offline test exercise the real download/extract pipeline without a network.
 """
 from __future__ import annotations
 
+import hashlib
+import tempfile
 import html as html_mod
 import json
 import re
@@ -145,33 +147,62 @@ def validate_image(data: bytes, min_width: int = 400,
         return None
 
 
+def archive_run(work: Path) -> Path | None:
+    """Keep previous grab/frames outputs together, outside the active candidate set."""
+    work.mkdir(parents=True, exist_ok=True)
+    outputs = [p for p in work.iterdir() if p.name in ("manifest.json", "candidates")
+               or re.fullmatch(r"page_[0-9]+\.html|contact_[0-9]+\.jpg", p.name)]
+    if not outputs:
+        return None
+    previous = Path(tempfile.mkdtemp(prefix="previous-", dir=work))
+    for path in outputs:
+        path.rename(previous / path.name)
+    return previous
+
+
+def _cache_index(previous: Path | None) -> dict:
+    if previous is None:
+        return {}
+    try:
+        data = json.loads((previous / "manifest.json").read_text(encoding="utf-8"))
+        return {r["id"]: r for r in data["items"] if r.get("ok")}
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return {}
+
+
 def download_jobs(jobs: list[dict], outdir: Path, workers: int = 10,
                   timeout: float = 20, min_width: int = 400,
-                  min_height: int = 250) -> list[dict]:
-    """Concurrent download with in-memory validation. Existing files are reused."""
+                  min_height: int = 250,
+                  previous: Path | None = None) -> list[dict]:
+    """Concurrent download with in-memory validation. Only verified previous results are reused."""
+    index = _cache_index(previous)
     outdir.mkdir(parents=True, exist_ok=True)
 
     def one(job: dict) -> dict:
         dest = outdir / f"{job['id']}.jpg"
-        if dest.is_file():
+        old = index.get(job["id"], {})
+        checked = None
+        if (previous and old.get("file") == dest.name and old.get("url") == job["url"]
+                and old.get("source_page") == job.get("source_page") and old.get("sha256")):
             try:
-                cached = Image.open(dest)
-                cached.load()
-                return {**job, "ok": True, "file": dest.name,
-                        "width": cached.width, "height": cached.height}
-            except Exception:  # noqa: BLE001
+                data = (previous / "candidates" / dest.name).read_bytes()
+                if hashlib.sha256(data).hexdigest() == old["sha256"]:
+                    checked = validate_image(data, min_width, min_height)
+            except OSError:
                 pass
-        try:
-            data = fetch(job["url"], referer=job.get("referer"),
-                         timeout=timeout, retries=1)
-        except FetchError as exc:
-            return {**job, "ok": False, "error": str(exc)}
-        checked = validate_image(data, min_width, min_height)
+        if checked is None:
+            try:
+                data = fetch(job["url"], referer=job.get("referer"),
+                             timeout=timeout, retries=1)
+            except FetchError as exc:
+                return {**job, "ok": False, "error": str(exc)}
+            checked = validate_image(data, min_width, min_height)
         if checked is None:
             return {**job, "ok": False, "error": "invalid image or below minimum size"}
         _, (w, h) = checked
         dest.write_bytes(data)
-        return {**job, "ok": True, "file": dest.name, "width": w, "height": h}
+        return {**job, "ok": True, "file": dest.name, "width": w, "height": h,
+                "sha256": hashlib.sha256(data).hexdigest()}
 
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         return list(pool.map(one, jobs))

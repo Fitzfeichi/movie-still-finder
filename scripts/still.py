@@ -77,8 +77,8 @@ def cmd_probe(a) -> int:
 
 def cmd_grab(a) -> int:
     out = Path(a.out).resolve()
-    out.mkdir(parents=True, exist_ok=True)
     profile = lib.load_profile(a.profile)
+    previous = lib.archive_run(out)
     sources, jobs, dead_ends = [], [], []
     remaining = a.limit
 
@@ -115,13 +115,13 @@ def cmd_grab(a) -> int:
         return 1
 
     cand = out / "candidates"
-    results = lib.download_jobs(jobs, cand, workers=a.workers, timeout=a.timeout,
+    results = lib.download_jobs(jobs, cand, previous=previous, workers=a.workers, timeout=a.timeout,
                                 min_width=a.min_width, min_height=a.min_height)
     items = []
     for r in results:
         item = {"id": r["id"], "url": r["url"], "source_page": r["source_page"],
                 "source_index": r["source_index"], "ok": r["ok"]}
-        item.update({k: r[k] for k in ("file", "width", "height", "error") if k in r})
+        item.update({k: r[k] for k in ("file", "width", "height", "sha256", "error") if k in r})
         items.append(item)
 
     ok = [r for r in results if r["ok"]]
@@ -220,7 +220,9 @@ def cmd_frames(a) -> int:
     jobs = [{"id": str(n), "url": tmpl.format(n), "source_page": gallery,
              "referer": MS_BASE + "/"} for n in nums]
     out = Path(a.out).resolve()
-    results = lib.download_jobs(jobs, out / "candidates", workers=a.workers,
+    previous = lib.archive_run(out)
+    results = lib.download_jobs(jobs, out / "candidates", previous=previous,
+                                workers=a.workers,
                                 timeout=a.timeout, min_width=a.min_width,
                                 min_height=a.min_height)
     ok = [r for r in results if r["ok"]]

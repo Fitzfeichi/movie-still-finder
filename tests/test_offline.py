@@ -138,6 +138,40 @@ def main() -> int:
         check(len(sorted(candidates.glob("*.jpg"))) == 12,
               "no source candidate was deleted by any command")
 
+        # Reuse one workspace and the same candidate ID across different sources.
+        reuse = tmp / "reuse"
+        gallery = tmp / "gallery.html"
+        red, blue = tmp / "red.jpg", tmp / "blue.jpg"
+        Image.new("RGB", (640, 360), "red").save(red)
+        Image.new("RGB", (640, 360), "blue").save(blue)
+        current = reuse / "candidates" / "p1_01.jpg"
+        record = reuse / "manifest.json"
+
+        def grab_one(image, expect=0):
+            gallery.write_text(f'<img src="{image.as_uri()}">', encoding="utf-8")
+            run("grab", "--out", reuse, "--page", gallery.as_uri(), expect=expect)
+            return json.loads(record.read_text(encoding="utf-8"))["items"][0]
+
+        grab_one(red)
+        original = red.read_bytes()
+        red.rename(tmp / "offline.jpg")
+        grab_one(red)
+        check(current.read_bytes() == original, "same source reused while original is offline")
+        result = grab_one(blue)
+        check(current.read_bytes() == blue.read_bytes() and result["url"] == blue.as_uri(),
+              "same ID with changed URL fetches the matching image")
+        check(any(p.read_bytes() == original for p in reuse.glob("previous-*/candidates/p1_01.jpg")),
+              "earlier candidates preserved outside the active set")
+        current.write_bytes(original)
+        grab_one(blue)
+        check(current.read_bytes() == blue.read_bytes(), "changed local bytes invalidate cache")
+        record.rename(reuse / "missing.json")
+        Image.new("RGB", (640, 360), "green").save(blue)
+        grab_one(blue)
+        check(current.read_bytes() == blue.read_bytes(), "missing manifest forces fresh download")
+        failed = grab_one(red, expect=1)
+        check(not failed["ok"] and not current.exists(), "failed fetch leaves no stale candidate")
+
         # 8. Hard rules cannot be switched off by a custom profile.
         bad = tmp / "bad-profile.json"
         bad.write_text(json.dumps({
