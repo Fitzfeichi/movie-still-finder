@@ -2,8 +2,9 @@
 name: movie-still-finder
 description: >-
   Find film and TV stills from a scene description, a feeling, or a line
-  of dialogue, and deliver clean, sourced, numbered candidates for editorial use.
-  Use when the user asks for 剧照 / 电影剧照 / 电视剧剧照 / 剧集截图 / 电影截图 / 影视截图 / 影片帧 / 文章配图 / 封面 /
+  of dialogue, and deliver sourced, numbered candidates for articles, social posts,
+  presentations, covers and filmmaking references.
+  Use when the user asks for 剧照 / 电影剧照 / 电视剧剧照 / 剧集截图 / 电影截图 / 影视截图 / 影片帧 / 文章配图 / 朋友圈剧照 / PPT 剧照配图 / 封面 / 影视创作参考 /
   movie still / TV still / episode screenshot / film frame / screencap / "find a frame where ..." / "illustrate this
   paragraph", or wants to verify whether a quoted line really occurs in a film or TV series. Covers
   fact-checking, source scouting, batch download, numbered contact sheets,
@@ -40,6 +41,23 @@ metadata:
 
 Read only the relevant guide below, in one language. Reuse verified facts and
 existing previews for the same request. Recheck changed sources or uncertain claims.
+Infer the intended use from the brief. Only ask about it in the same
+clarification round if it would change the shortlist. Otherwise favor the
+clearest match. Keep the user's subject, audience and explicit constraints
+first. Rank suitable frames by use:
+
+- Article: reinforce the paragraph's specific point or emotional turn.
+- Social post: check whether the feeling reads at phone size without plot context.
+- Presentation: identify a quiet area for text and check contrast from a distance.
+- Cover: prioritize one recognizable focal point at thumbnail size. Check title
+  placement and edge loss in the intended aspect ratio.
+- Filmmaking reference: explain one visible choice in framing, lighting or
+  color and how to recreate its effect. Avoid guessing equipment or intent.
+
+For multiple uses, reuse the same verified pool and budget. Explain the best
+fit and trade-off per use. Reuse a frame if appropriate. See [workflow](references/workflow.md)
+for comparisons. Usage does not change the approval profile or authorize edits.
+
 Before searching, use the brief and earlier answers. For a clear request
 (such as a specific shot), start directly. For an open theme, ask once in
 the user's language, only about missing choices that affect the search.

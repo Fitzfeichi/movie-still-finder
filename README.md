@@ -1,10 +1,12 @@
 # Movie Still Finder
 
-**Know the feeling you want for your article, but can't name a film or TV show that captures it?**
+**Know the feeling you want to capture, but can't name a film or TV show that captures it?**
 
-Give your AI assistant a paragraph, a feeling, or a line of dialogue. Movie Still Finder finds real frames from films and TV shows and puts them on a numbered preview sheet. Pick a cover or an illustration and get the image together with its source.
+Give your AI assistant a paragraph, a feeling, or a line of dialogue. Movie Still Finder finds real frames from films and TV shows and puts them on a numbered preview sheet. Choose a frame and get it together with its source.
 
 [简体中文](README.zh-CN.md) · [Get started](#get-started) · [Skill guide](SKILL.md)
+
+**Tell the assistant where the image will go.** For an article, it looks for a moment that fits the paragraph. For a social post, it checks whether the mood comes across on a phone. Ask for space beside a slide title, a strong face on a cover, or a lighting and composition reference for your next shoot.
 
 ## Try this
 

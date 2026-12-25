@@ -5,6 +5,15 @@
 Self-contained SOP. An agent that reads only this file and `SKILL.md` can run a
 complete job. Other reference files add detail on demand.
 
+## Comparing uses
+
+For a young adult unsure about the future, compare a distracted gaze for an
+article, a relatable gesture for social media, negative space for a slide,
+a clear face for a cover and a figure dwarfed by a room for a shot reference.
+Keep candidate IDs, links and visible marks. Check actual target dimensions
+when given. State assumptions for layout previews. Search again only for
+a missing fit. Keep originals separate from any layout mockups.
+
 ## One short clarification when needed
 
 For “Find a still about rebellion”, offer a visible act of defiance, a
