@@ -1,52 +1,111 @@
 # Movie Still Finder
 
-**Know the feeling you want to capture, but can't name a film or TV show that captures it?**
+**What does it feel like to be twenty and unsure what comes next?**
 
-Give your AI assistant a paragraph, a feeling, or a line of dialogue. Movie Still Finder finds real frames from films and TV shows and puts them on a numbered preview sheet. Choose a frame and get it together with its source.
+Give your AI assistant a paragraph, a mood or a line of dialogue. It searches films and TV shows for real frames, shows you a numbered shortlist and explains how each image fits. You can start without a title in mind.
 
-[简体中文](README.zh-CN.md) · [Get started](#get-started) · [Skill guide](SKILL.md)
+[简体中文](README.zh-CN.md) · [Search choices](#search-choices) · [Get started](#get-started)
 
-**Tell the assistant where the image will go.** For an article, it looks for a moment that fits the paragraph. For a social post, it checks whether the mood comes across on a phone. Ask for space beside a slide title, a strong face on a cover, or a lighting and composition reference for your next shoot.
+## One idea, five uses
 
-## Try this
+> Find an image for college students who feel unsure about their future. It should work even for readers who have never seen the film.
 
-> I'm writing about making up after an argument. Find a film or TV still for the cover. They're both still angry, but neither has left. I'd like a wide shot with no subtitles. Use the editorial profile and let me choose.
+For an essay, a young man staring through a fish tank captures the pause before answering a difficult question. For a slide, moving the subject to the right leaves room for a headline.
 
-**Example choices** · You get numbered images when you run the skill. These descriptions illustrate how three different shots could fit the same story.
+![Chinese layout study showing an essay, a social post, an opening slide, a cover and a short film reference](examples/five-uses.png)
 
-| Pick | What you might see | Where it fits |
-|---|---|---|
-| 01 | Two people at opposite ends of a bench, looking away | Cover. The space between them leaves room for a headline and shows the distance between them. |
-| 02 | One person turns away from the table. The other slides a bowl of hot soup over. | The turning point. A small gesture comes before the apology. |
-| 03 | Two people walking half a step apart under one umbrella | Closing image. They're still walking home together. |
+These mockups use one candidate pool. The skill supplies frames, recommendations and sources. The layouts show how a writer or designer might use them.
 
-Reply **“Use 01 for the cover and 02 after the second paragraph.”** Or try **“Keep these and show me a few more indoor scenes.”**
+## Search choices
 
-In editorial mode, picking an original is enough. If you ask for a crop or new subtitles, you see the edited image before approving it. You get your picks, all the original candidates in case you change your mind, and a source list.
+For an open request like “Find a still about rebellion”, the assistant asks about missing details together. If you already know the shot, it goes straight to the search.
 
-## What else can I ask for?
+| Choice | Options |
+|---|---|
+| How should the image read? | An immediately readable action, a reference to a familiar story, or both. For references, tell the assistant who will see it. |
+| Any preferences? | Any region, Chinese or international titles, a particular film, series or animation. |
+| How many picks? | Quick aims for 3, standard for 6 and deep for 9. Fewer if the remaining matches are weak. |
+| Where will it go? | Article, social post, slide, cover or filmmaking reference. Asked only when it changes the shortlist. |
 
-- **A feeling** · “Find a shot for an essay about writing a thesis alone. One desk lamp on late at night, with the writer small in the frame.”
-- **A scene** · “Find Truman climbing the blue stairs in *The Truman Show*. Include the original page.”
-- **A TV episode** · “Find the scene in *The Long Season* where Wang Xiang shouts “Look ahead.” Check which episode it's in first.”
-- **A quote** · “Check who actually says this line before looking for the frame. Tell me if you can't find the original subtitles.”
+Say **“Choose for me”** to keep your stated preferences and fill in the rest. The default is a general audience, any region and six picks split roughly evenly between visual matches and cultural references.
 
-For TV shows, the assistant looks for stills in episode recaps and reviews. A gallery may lack the exact frame. The assistant should identify nearby scenes and added subtitles explicitly. Source links help you check where a still came from. Check image permissions separately before publishing.
+**Want the final say?** Ask for the editorial profile. The assistant waits for your selection and shows any crops or added subtitles for approval. In the default profile it can choose after visual review.
 
-## How many choices?
+## From a graduation essay to six choices
 
-Ask for **quick** (3), **standard** (6, the default) or **deep** (9) per illustration. Your assistant checks more previews if needed and can return fewer good matches. All originals remain available.
+> Find a still about feeling lost around age twenty for an article aimed at college students. Prioritize well-known international films. Use standard mode and make the feeling obvious.
+
+The request is specific enough to start. Click any still to see the source gallery.
+
+| 01 · The Graduate | 02 · The Graduate |
+|---|---|
+| [![Behind the aquarium](examples/stills/aquarium.jpg)](https://film-grab.com/2011/02/22/the-graduate/) | [![On the way home](examples/stills/homecoming.jpg)](https://film-grab.com/2011/02/22/the-graduate/) |
+| Behind the aquarium | On the way home |
+
+| 03 · Good Will Hunting | 04 · The Graduate |
+|---|---|
+| [![Alone among books](examples/stills/room.jpg)](https://film-grab.com/2017/01/11/good-will-hunting/) | [![A suit and a blank wall](examples/stills/wall.jpg)](https://film-grab.com/2011/02/22/the-graduate/) |
+| Alone among books | A suit and a blank wall |
+
+| 05 · Lady Bird | 06 · The Graduate |
+|---|---|
+| [![Two friends on the floor](examples/stills/friends.jpg)](https://film-grab.com/2019/03/08/lady-bird/) | [![Watching the crowd](examples/stills/window.jpg)](https://film-grab.com/2011/02/22/the-graduate/) |
+| Two friends on the floor | Watching the crowd |
+
+**For a paragraph about being asked what comes next, choose the aquarium shot from The Graduate.** Benjamin has come home from college. Everyone around him is interested in his future, but his gaze settles on the fish tank.
+
+> Use the first shot in the essay. Try the fourth as a wide cover with room for a title on the left.
+
+You can also ask for a more contemporary campus setting. Earlier candidates stay available.
+
+## Rebellion in a confrontation or a staircase?
+
+| Visible conflict · Rebel Without a Cause | Shared reference · The Truman Show |
+|---|---|
+| [![Staircase confrontation](examples/stills/confrontation.jpg)](https://film-grab.com/2015/03/06/rebel-without-a-cause/) | [![Steps at the horizon](examples/stills/stairs.jpg)](https://film-grab.com/2013/10/31/the-truman-show/) |
+| A young man turns toward his father, arm outstretched. The tension reads without dialogue. | Knowing Truman grew up on a set turns the walk toward the exit into a refusal to live by a script. |
+
+For family conflict, the gestures in the first image carry the idea. For an essay about choosing your own future, try the second. A short caption helps readers unfamiliar with the film.
+
+> The world he grew up in was a television set. Now he has found the exit.
+
+## Three placements in a published WeChat essay
+
+An essay about living without a reset button begins with game characters trapped in a loop and ends with the way memories soften pain. In an earlier editorial workflow the author chose three of nine candidates.
+
+### Cover · Everything Everywhere All at Once
+
+[![Cover · Everything Everywhere All at Once](examples/stills/rock.jpg)](https://film-grab.com/2022/11/11/everything-everywhere-all-at-once/)
+
+A single rock on a cliff raises the question of what life would be like without choices. The original frame appears here. The delivered cover used a 2.35:1 crop.
+
+### After paragraph five · The Truman Show
+
+> As I passed them, I could hardly bear to look.
+
+[![After paragraph five · The Truman Show](examples/stills/stairs.jpg)](https://film-grab.com/2013/10/31/the-truman-show/)
+
+Truman reaches the edge of the set just as the essay moves from repeating game events to the question of living life over again.
+
+### Closing image · The Turin Horse
+
+> In the end, everything heavy will grow light.
+
+[![Ending · The Turin Horse](examples/stills/tree.jpg)](https://film-grab.com/2015/05/14/the-turin-horse/)
+
+The distant carriage and solitary tree leave space for the last line to linger.
+
+## Looking for an episode or a line?
+
+Ask for the speaker, episode and original subtitles to be checked. If the exact frame is unavailable, the assistant explains what it found and asks before substituting. Added subtitles are labeled.
+
+You receive selected images and a source list with page links, image URLs and processing records. The editorial profile also includes the candidate set and a cover crop comparison.
 
 ## Get started
 
-Place the entire `movie-still-finder` folder in your assistant's skills directory or point it to [SKILL.md](SKILL.md). Send the example above to try it.
+Place the entire `movie-still-finder` folder in your assistant's skills directory or ask it to read the folder's `SKILL.md`. Your assistant needs web search and local command execution. You or a vision model can inspect the images. The default workflow requires no gallery account or API key.
 
-Your assistant needs web search and local command execution. You or a vision model can inspect the images. The default search workflow requires no gallery account or API key.
-
-<details>
-<summary>First-time setup and offline check</summary>
-
-The scripts need Python 3.9+ and Pillow. From the project folder, run these commands or ask your assistant to run them.
+Ask your assistant to install dependencies and run the offline check, or use Python 3.9+ in the project folder.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -55,17 +114,4 @@ python scripts/still.py verify
 
 Look for `PASS: offline pipeline`. Live searches require internet access.
 
-The default profile allows the assistant to select images after visual inspection. Ask for the editorial profile to choose for yourself. See [section 5 of the skill guide](SKILL.md).
-
-</details>
-
-<details>
-<summary>Browse the guides</summary>
-
-- Finding a frame · [Workflow](references/workflow.md) · [Sources](references/sources.md) · [Troubleshooting](references/pitfalls.md)
-- Checking a pick · [Fact-checking](references/fact-check.md) · [Image operations](references/image-ops.md) · [Delivery and provenance](references/delivery.md)
-- Other uses · [Memes](references/meme-optional.md) · [Local video and other tools](references/optional-adapters.md)
-
-</details>
-
-[Contributing](CONTRIBUTING.md) · [MIT code license](LICENSE) · No film or TV stills are bundled.
+Click individual frames to visit the FilmGrab source galleries. Check usage rights before publishing. The [MIT code license](LICENSE) excludes film stills.

@@ -11,6 +11,7 @@ no machine-specific paths, no credentials, and no file deletion.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -195,13 +196,30 @@ def check_profiles() -> None:
             fail("profiles", f"{p.name}: min_width must be an integer")
 
 
-def check_no_binary_images() -> None:
+def check_example_images() -> None:
+    allowed = {
+        "examples/five-uses.png": "6e487941ce950f5e2d67735c122a82b53de65cc1016efa7392c63fd4ccdfc3b1",
+        "examples/stills/aquarium.jpg": "838a06336f122415f8ed7799d3b7e2d19e1ef01cc8c8dfc678a00f094db304a3",
+        "examples/stills/homecoming.jpg": "c933c5eadd83a58bc4621185c85fbd2a5ca1e42d4b1b3068c725d6b1f17b7b26",
+        "examples/stills/room.jpg": "53e9c22905ab75c026291c71e748a65af6c7cb0f9c7a017aa2711c0e97757ace",
+        "examples/stills/wall.jpg": "f1bd3a0fc010bf733205e057d01feaeec81865473e1286965860ab47cc62084a",
+        "examples/stills/friends.jpg": "8e4f57899b53f895a57537cbbd20a8173d4c4fa38c7707bbd6a142d1beed96c6",
+        "examples/stills/window.jpg": "10a0191b980b6b7040aee96418c5f44a935abda50ec532decfdc0020df22eeab",
+        "examples/stills/confrontation.jpg": "689ecbacd4d66cda1033ef49c637d80366897d561573fcf9a316d811c31077c5",
+        "examples/stills/stairs.jpg": "f04160d820c91b2ff55d9e115e189a7589cacf6f770fd231bd9e297c96c6d3d2",
+        "examples/stills/rock.jpg": "6315e858bcb2587d0bbd0e061cc8caebe93f8bf15801f357edc605f2b0af715c",
+        "examples/stills/tree.jpg": "5c412d59a060f5e5f784f12aac54ca014bf3c17649ec28018d49879ac66c29e3"
+    }
     image_suffixes = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}
     for p in ROOT.rglob("*"):
         if p.is_file() and p.suffix.lower() in image_suffixes:
             if any(part in {"tests", "work", "out"} for part in p.relative_to(ROOT).parts):
                 continue  # generated fixtures live under tests/ and are ignored
-            fail("assets", f"repository must not ship real imagery: {p.relative_to(ROOT)}")
+            name = p.relative_to(ROOT).as_posix()
+            if hashlib.sha256(p.read_bytes()).hexdigest() != allowed.pop(name, None):
+                fail("assets", f"Unexpected or modified image: {name}")
+    if allowed:
+        fail("assets", f"Missing example images: {sorted(allowed)}")
 
 
 def check_ci_references(full: bool) -> None:
@@ -224,7 +242,7 @@ def main() -> int:
     check_private_and_placeholders()
     check_no_deletion()
     check_profiles()
-    check_no_binary_images()
+    check_example_images()
     check_ci_references(args.full)
 
     if results:
@@ -235,7 +253,7 @@ def main() -> int:
         return 1
     mode = "full" if args.full else "static"
     print(f"PASS: {mode} portability checks (structure, frontmatter, links, "
-          "privacy, no-deletion, profiles, no binary assets)")
+          "privacy, no-deletion, profiles, example image integrity)")
     return 0
 
 

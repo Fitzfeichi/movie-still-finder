@@ -11,7 +11,7 @@ build/
 dist/
 
 # Runtime output: candidates, work directories and deliveries are generated,
-# never committed. This repository intentionally contains NO film stills.
+# never committed. Only named example images are tracked.
 work/
 out/
 delivery/
@@ -42,3 +42,16 @@ Thumbs.db
 *.png
 *.webp
 *.gif
+
+# Documented case studies only
+!/examples/stills/aquarium.jpg
+!/examples/stills/homecoming.jpg
+!/examples/stills/room.jpg
+!/examples/stills/wall.jpg
+!/examples/stills/friends.jpg
+!/examples/stills/window.jpg
+!/examples/stills/confrontation.jpg
+!/examples/stills/stairs.jpg
+!/examples/stills/rock.jpg
+!/examples/stills/tree.jpg
+!/examples/five-uses.png

@@ -136,7 +136,7 @@ published. This skill never publishes and never edits the manuscript.
 
 ## Copyright boundary
 
-- This repository ships **no film stills**. The images a user obtains are
+- Example stills are excluded from the code license. The images a user obtains are
   third-party material governed by their own rights.
 - Frame-by-frame libraries, editorial screenshots and promotional stills belong
   to the studios / publishers. Downloading for personal study, or as a draft

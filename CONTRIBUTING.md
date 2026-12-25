@@ -31,7 +31,7 @@ please do not assume Windows-only behaviour or a machine-specific interpreter.
 
 **Not welcome**
 
-- Real film stills, screenshots, or any copyrighted image asset. Test fixtures
+- Additional film stills, screenshots or copyrighted assets. Test fixtures
   must be generated with `tests/make_fixtures.py`.
 - Credentials, tokens, personal names, absolute home-directory paths, or
   machine-specific interpreter paths. The portability scanner will fail.
