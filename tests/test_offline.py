@@ -44,6 +44,51 @@ def check(condition: bool, label: str) -> None:
 
 
 def main() -> int:
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import still_lib as lib
+
+    html = ('<img src="logo.png"><img alt="海报" src="cover.jpg">'
+            '<img data-src="../shot.jpg" src="placeholder.png">'
+            '<a href="01 (123).jpg?x=1&amp;y=2">full</a>'
+            '<img src="file:///private.jpg"><img src="/icon/user.jpg">')
+    check(lib.extract_image_urls(html, "https://example.com/a/b") == [
+        "https://example.com/shot.jpg", "https://example.com/a/01%20(123).jpg?x=1&y=2",
+        "https://example.com/a/cover.jpg"], "relative images, gallery, backup and noise")
+    with tempfile.TemporaryDirectory() as scratch:
+        gate = Path(scratch) / "gate.html"
+        gate.write_text("<title>百度安全验证</title><img src='shot.jpg'>", encoding="utf-8")
+        check(not lib.probe([("test", gate.as_uri(), None)])[0]["ok"], "reject challenge page")
+        run("grab", "--out", Path(scratch) / "blocked", "--page", gate.as_uri(),
+            "--no-proxy", expect=1)
+        from PIL import Image
+        dest = Path(scratch) / "candidates"
+        dest.mkdir()
+        rows = []
+        for i, shade in enumerate([50, 51, 200]):
+            path = dest / f"{i}.png"
+            Image.new("RGB", (100, 60), (shade, 50, 50)).save(path)
+            rows.append(dict(ok=True, id=str(i), sha256=str(i), file=path.name, source_page="a"))
+        from unittest.mock import patch
+        small = "https://k.sinaimg.cn/n/sinakd20110/1/w2048h1153/20230126/a-b.jpg/w700d1q75cms.jpg"
+        large = "https://n.sinaimg.cn/sinakd20110/1/w2048h1153/20230126/a-b.jpg"
+        check(lib.sina_original(small) == large and
+              lib.sina_original(small.replace("k.sinaimg.cn", "example.org")) is None,
+              "only recognized Sina paths get an original")
+        links = lib.extract_image_urls(f'<img src="ad.jpg"><img src="{small}">',
+                                       "https://k.sina.com.cn/test")
+        check(links == [small, "https://k.sina.com.cn/ad.jpg"], "article photo before ads")
+        sample = (dest / "0.png").read_bytes()
+        job = {"url": small, "id": "sample", "source_page": "https://k.sina.com.cn/test"}
+        with patch.object(lib, "fetch", side_effect=[lib.FetchError("unavailable"), sample]):
+            row = lib.download_jobs([job], dest, min_width=1, min_height=1)[0]
+            check(row["ok"] and row["url"] == small and "original_error" in row,
+                  "unavailable original falls back to displayed image")
+        with patch.object(lib, "fetch", return_value=sample):
+            row = lib.download_jobs([job], dest, min_width=1, min_height=1)[0]
+            check(row["url"] == large and row["page_image_url"] == small, "both URLs recorded")
+        _, preview = lib.preview_batch(rows, Path(scratch), "quick", 3, 3)
+        check(preview["pages"] == [["0", "2", "1"]], "similar images kept but deferred")
+
     # 0. Generate synthetic fixtures through the shipped generator.
     gen = subprocess.run(
         [sys.executable, str(ROOT / "tests" / "make_fixtures.py"),
@@ -54,6 +99,24 @@ def main() -> int:
     picks = FIXTURES / "picks.json"
     check(page.is_file() and picks.is_file(), "page.html and picks.json generated")
     check(len(list((FIXTURES / "images").glob("f*.jpg"))) == 12, "12 synthetic images")
+
+    with tempfile.TemporaryDirectory() as folder:
+        outdir = Path(folder) / "batch"
+        gate = Path(folder) / "blocked.html"
+        for bad in ["<title>Checking your browser...</title>", '<img src="missing.jpg">']:
+            gate.write_text(bad, encoding="utf-8")
+            run("grab", "--out", outdir, "--page", gate.as_uri(), "--fallback", page.as_uri(),
+                "--limit", "1")
+            data = json.loads((outdir / "manifest.json").read_text(encoding="utf-8"))
+            check(data["items"][-1]["id"] == "p2_01" and data["downloaded"] == 1
+                  and data["items"][-1]["source_page"] == page.as_uri(), "fallback keeps provenance")
+        run("grab", "--out", outdir, "--page", page.as_uri(), "--fallback", gate.as_uri(),
+            "--limit", "1")
+        check(not (outdir / "page_2.html").exists(), "no fallback after success")
+        result = run("shortlist", outdir, "p1_01", "--tag", "p1_01=logo,subtitles")
+        check("logo, subtitles" in result.stdout, "review tags shown")
+        run("shortlist", outdir, "p1_01", "--tag", "p1_01=clean,logo", expect=1)
+        run("shortlist", outdir, "p1_01", "--tag", "p2_01=promo", expect=1)
 
     # 1. Environment + in-memory pipeline check.
     out = run("verify").stdout

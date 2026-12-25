@@ -53,22 +53,42 @@ the title, year, episode and wording first. Follow [fact-check](references/fact-
 
 Use `--mode quick|standard|deep` on `grab` or `frames`. Modes are independent of
 approval profiles. Explicit `--limit` (grab only) and `--per` override defaults.
-Start with `python scripts/still.py probe` for online work. Test one image first.
+Check only relevant pages with `python scripts/still.py probe --only --host URL`
+(repeat `--host`). Test one image before a batch. A homepage can be misleading.
 Run `python scripts/still.py grab --out ./work --page URL --mode standard`
 with a real URL. Repeat `--page` for more sources. See [setup](README.md).
 
 ## 3. Search and preview
 
+- Honor region, film/TV and animation constraints. Otherwise rank by audience
+  and scene fit regardless of origin. Start with the local title plus 剧照 or the original title plus stills.
+  Verify the year and version. Filter visually for the requested character
+  and action. Add one term at a time only if needed. Drop it if results drift.
+  Find a relevant alternative page for the same work (Sina, CCTV, The Paper
+  or Douban photos). Pass it as `--fallback URL` on grab when available.
+  See [sources](references/sources.md) for limits and quality checks.
+- Quick favors a fast first match, standard compares independent sources,
+  deep checks alternate titles and several scenes. Prefer actual frames.
+  Read the nearby caption and context for each pick: reviews may show another
+  film. Label promotional material separately as backup. Exclude posters,
+  interviews and behind-the-scenes shots from frame counts. Never infer a
+  specific episode or frame from the page title alone.
+
 - Mood or TV episode: try captioned reviews or episode recaps. For covers try
   curated galleries. For dialogue use `quote`, verify hits, then locate the frame.
   Tell the user when an exact frame is unavailable. Ask before substituting.
 - Look at `contact_1.jpg` first. It samples across pages and positions, excluding
-  byte-identical repeats only. Inspect subsequent sheets only if quality, diversity
+  byte-identical repeats and moving similar shots later. Inspect subsequent sheets only if quality, diversity
   or coverage is insufficient. Try another source when necessary. For a precise
   scene, verify the match or exhaust relevant leads before reporting failure.
 - Visually choose up to the target. Never pad weak results. Run e.g.
   `python scripts/still.py shortlist ./work p1_02 p2_03` with real IDs.
+  After visual review add `--tag p1_02=clean --tag p2_03=subtitles,logo`
+  using real IDs. Use clean only for an unobstructed shot, promo for publicity,
+  collage for multiple panels, uncertain if unclear. Add `--zh` for Chinese.
   Use its URLs and `shortlist_1.jpg` instead of reading every manifest item.
+  Show tags, size, source, scene context and relevance for each recommendation.
+  Preserve visible marks in the notes. Separate promotional backups.
   Describe only these picks. Inspect full sizes for finalists or ambiguous details.
   Stop searching when enough verified choices fit. For all originals use
   `python scripts/still.py sheet ./work/candidates --out ./all-previews`.

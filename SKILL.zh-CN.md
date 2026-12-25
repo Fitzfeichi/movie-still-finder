@@ -34,8 +34,8 @@ Agent 把“沉默”转成看得见的线索，例如两个人各自望向一�
 模式决定搜索范围，通用或公众号配置决定由谁确认，两者独立。给 `grab` 或 `frames` 加 `--mode quick` 或 `--mode deep` 即可切换。链接上限仅适用于 `grab`，可用 `--limit` 覆盖。每页数量可用 `--per` 调整。
 
 - 只读当前需要的一种语言、一份手册。同一需求尽量沿用已核实的资料和预览，发生变化或存在疑问再核对。
-- 多次传入 `--page` 可比较多个页面。先看第一张编号预览，首屏从不同页面和不同位置取样。只有文件内容完全相同的图片会合并展示，原件和编号全部保留。
-- 看图后，用实际编号执行类似 `python scripts/still.py shortlist ./work p1_02 p2_03` 的命令，查看推荐拼图和对应来源。只为推荐图写详细说明。入围图片或看不清的细节再打开大图。
+- 多次传入 `--page` 可比较多个页面。先看第一张编号预览，首屏从不同页面和不同位置取样。相似画面往后排，只有文件内容完全相同的图片会合并展示，原件和编号全部保留。
+- 看图后，用实际编号执行类似 `python scripts/still.py shortlist ./work p1_02 p2_03` 的命令，查看推荐拼图和对应来源。看图后为实际编号加标签，例如 `--zh --tag p1_02=clean --tag p2_03=subtitles,logo`。干净画面用 clean，字幕用 subtitles，角标用 logo，宣传素材用 promo，拼图用 collage，拿不准用 uncertain。推荐时列出标签、尺寸、来源，用一句话说明画面背景和它为什么贴题。宣传素材单列，保留角标和字幕说明。入围图片或看不清的细节再打开大图。
 - 画面贴题、来源可靠且数量足够时停止。不足时先翻下一页，再换来源。宁可少推荐，也不凑数。指定某个镜头时，找到准确画面即可停止，不能只看首页就断言没有。
 
 ### 快速上手（默认通用模式）
@@ -44,7 +44,7 @@ Agent 把“沉默”转成看得见的线索，例如两个人各自望向一�
 
 ```bash
 python -m pip install -r requirements.txt
-python scripts/still.py probe
+python scripts/still.py probe --only --host "https://movie-screencaps.com/avatar-2009/page/114"
 python scripts/still.py grab --out ./work --page "https://movie-screencaps.com/avatar-2009/page/114" --image-referer "https://movie-screencaps.com/" --mode standard
 ```
 
@@ -68,6 +68,10 @@ python scripts/still.py quote "I see you" --title Avatar
 离线测试见[快速上手（英文）](examples/quickstart.md)第 D 节。命令列表可用 `python scripts/still.py --help` 查看。
 
 ## 3. 根据需求选择来源
+
+- 用户指定国产、海外、电影、电视剧或动画时按要求筛选。没有限定时，根据读者和画面匹配度选片，国内外作品同等考虑。先搜“片名 + 剧照”，核对年份和版本，再看图筛人物与动作。结果不足时每次只加一个条件，跑题就撤回。国内网络优先查中文媒体、剧评和剧照页。找到同一作品的新浪、央视网、澎湃或豆瓣备用页后，给 `grab` 加 `--fallback 备用页网址`，见[来源指南](references/sources.zh-CN.md)。
+- 快速模式优先尽快找到贴题画面，标准模式比较不同来源，深度模式再查别名和不同场景。每张入围图都要对照画面、附近图注和上下文，防止影评引用其他作品。优先正片画面，宣传照单列为备选。海报、采访、幕后照不计入正片数量。不能仅凭标题认定集数或镜头。
+
 
 | 需求 | 首选 | 备选 |
 |---|---|---|

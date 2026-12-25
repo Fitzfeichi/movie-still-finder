@@ -18,9 +18,11 @@ import re
 import sys
 import tempfile
 import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageFont
 
 try:
     import still_lib as lib
@@ -56,7 +58,9 @@ def _load_sheet_items(directory: Path) -> list[tuple[str, Image.Image]]:
 
 
 def cmd_probe(a) -> int:
-    hosts = list(lib.PROBE_HOSTS)
+    hosts = [] if a.only else list(lib.PROBE_HOSTS)
+    if a.only and not a.host:
+        raise ValueError("--only requires --host")
     for extra in a.host or []:
         hosts.append((extra, extra, None))
     results = lib.probe(hosts, timeout=a.timeout)
@@ -64,7 +68,7 @@ def cmd_probe(a) -> int:
     for r in results:
         status = r["status"] or "ERR"
         size = r.get("bytes", "-")
-        note = "ok" if r["ok"] else r.get("error", "unreachable")
+        note = "page only; image untested" if r["ok"] else r.get("error", "unreachable")
         print(f"{r['name']:<20} {str(status):<8} {str(size):<8} {note[:90]}")
     dead = [r for r in results if not r["ok"]]
     print(f"\n{len(results) - len(dead)}/{len(results)} reachable. "
@@ -107,6 +111,27 @@ def cmd_shortlist(a):
     if len(a.ids) > target:
         raise ValueError(f"{mode} accepts up to {target} picks per illustration")
     rows = {r["id"]: r for r in data["items"] if r.get("ok")}
+    tags = {}
+    names = {"clean": "干净画面", "subtitles": "带字幕", "logo": "带角标",
+             "promo": "宣传素材", "collage": "拼图", "uncertain": "待核实"}
+    font = None
+    if a.zh:
+        for path in (*lib.FONT_CANDIDATES, "/System/Library/Fonts/PingFang.ttc"):
+            if "CJK" in path or "PingFang" in path or "msyh" in path or "wqy" in path:
+                try:
+                    font = ImageFont.truetype(path, 15)
+                    break
+                except OSError:
+                    continue
+    for entry in a.tag or []:
+        cid, _, value = entry.partition("=")
+        labels = set(value.split(","))
+        if (cid not in a.ids or cid in tags or not labels <= names.keys()
+                or ("clean" in labels and len(labels) > 1)):
+            raise ValueError(f"Invalid visual tags: {entry}")
+        tags[cid] = ("、".join(names[key] for key in sorted(labels)) if font
+                     else ", ".join(sorted(labels)))
+
     seen, items = set(), []
     for cid in a.ids:
         if cid not in rows or not re.fullmatch(r"[\w-]+", cid):
@@ -118,13 +143,15 @@ def cmd_shortlist(a):
         if row["sha256"] in seen:
             raise ValueError(f"Duplicate candidate: {cid}")
         seen.add(row["sha256"])
-        items.append((cid, _open_rgb(path)))
+        label = f"{cid}  {tags[cid]}" if cid in tags else cid
+        items.append((label, _open_rgb(path)))
     sheet = lib.contact_sheet(items, work, prefix="shortlist", cell=(400, 240),
-                              cols=min(3, len(items)))[0]
+                              cols=2 if len(items) == 4 else min(3, len(items)),
+                              label_font=font, label_h=26)[0]
     print(f"[{mode}] {len(items)}/{target} visual picks -> {sheet}")
     for cid in a.ids:
         row = rows[cid]
-        print(f"{cid} {row['width']}x{row['height']} {row['source_page']} {row['url']}")
+        print(f"{cid} {tags.get(cid, 'unreviewed')} {row['width']}x{row['height']} {row['source_page']} {row['url']}")
     return 0
 
 
@@ -132,31 +159,58 @@ def cmd_grab(a) -> int:
     out = Path(a.out).resolve()
     profile = lib.load_profile(a.profile)
     previous = lib.archive_run(out)
-    sources, jobs, dead_ends = [], [], []
+    sources, dead_ends = [], []
     limit = a.limit or lib.MODES[a.mode]["limit"]
 
-    for i, page in enumerate(a.page, 1):
-        referer = a.referer or page
-        # Page requests use the page URL; image CDNs usually want the site root.
-        image_referer = a.image_referer or _origin(page) or referer
+    def read_page(page):
         try:
-            data = lib.fetch(page, referer=referer, timeout=a.timeout, retries=1)
-            (out / f"page_{i}.html").write_bytes(data)
-            urls = lib.extract_image_urls(data.decode("utf-8", "ignore"), page)
-            urls = urls[:limit]
-            sources.append({"index": i, "page": page, "status": 200,
-                            "urls_found": len(urls), "fetched_at": lib.now_iso()})
-            print(f"[page {i}] {len(urls)} image URLs from {page[:90]}")
-            for j, url in enumerate(urls, 1):
-                jobs.append({"id": f"p{i}_{j:02d}", "url": url,
-                             "source_page": page, "source_index": i,
-                             "referer": image_referer})
+            data = lib.fetch(page, referer=a.referer or page, timeout=a.timeout, retries=0)
+            lib.check_page(data)
+            return data
         except lib.FetchError as exc:
-            dead_ends.append({"page": page, "error": str(exc), "action": "skipped / switched source"})
-            print(f"[page {i}] FAIL {page[:90]}: {exc}", file=sys.stderr)
+            return exc
 
-    jobs = lib.mix_sources(jobs)[:limit]
-    if not jobs:
+    cand = out / "candidates"
+
+    def collect(urls_to_read, start):
+        jobs = []
+        with ThreadPoolExecutor(max_workers=min(4, max(1, a.workers))) as pool:
+            pages = list(pool.map(read_page, urls_to_read))
+        for i, (page, data) in enumerate(zip(urls_to_read, pages), start):
+            referer = a.referer or page
+            # Page requests use the page URL; image CDNs usually want the site root.
+            image_referer = a.image_referer or _origin(page) or referer
+            try:
+                if isinstance(data, lib.FetchError):
+                    raise data
+                (out / f"page_{i}.html").write_bytes(data)
+                urls = lib.extract_image_urls(data.decode("utf-8", "ignore"), page)
+                if not urls:
+                    raise lib.FetchError("No candidate image links")
+                urls = urls[:limit]
+                sources.append({"index": i, "page": page, "status": 200,
+                                "urls_found": len(urls), "fetched_at": lib.now_iso()})
+                print(f"[page {i}] {len(urls)} image URLs from {page[:90]}")
+                for j, url in enumerate(urls, 1):
+                    jobs.append({"id": f"p{i}_{j:02d}", "url": url,
+                                 "source_page": page, "source_index": i,
+                                 "referer": image_referer})
+            except lib.FetchError as exc:
+                dead_ends.append({"page": page, "error": str(exc), "action": "skipped / switched source"})
+                print(f"[page {i}] FAIL {page[:90]}: {exc}", file=sys.stderr)
+
+        jobs = lib.mix_sources(jobs)[:limit]
+        return lib.download_jobs(jobs, cand, previous=previous, workers=a.workers,
+                                 timeout=a.timeout, min_width=a.min_width, min_height=a.min_height)
+
+    results = collect(a.page, 1)
+    backups = list(dict.fromkeys(p for p in a.fallback or [] if p not in a.page))
+    if backups and not any(row["ok"] for row in results):
+        print("[fallback] no usable primary images; trying alternate pages")
+        dead_ends.append({"pages": a.page, "error": "No usable primary images",
+                          "action": "tried fallback pages", "fallback": backups})
+        results.extend(collect(backups, len(a.page) + 1))
+    if not results:
         print("No image URLs found. Check the page, Referer, or try another source "
               "(see references/sources.md).", file=sys.stderr)
         lib.write_manifest(out / "manifest.json", {
@@ -164,14 +218,12 @@ def cmd_grab(a) -> int:
             "sources": sources, "items": [], "sheets": [], "dead_ends": dead_ends})
         return 1
 
-    cand = out / "candidates"
-    results = lib.download_jobs(jobs, cand, previous=previous, workers=a.workers, timeout=a.timeout,
-                                min_width=a.min_width, min_height=a.min_height)
     items = []
     for r in results:
         item = {"id": r["id"], "url": r["url"], "source_page": r["source_page"],
                 "source_index": r["source_index"], "ok": r["ok"]}
-        item.update({k: r[k] for k in ("file", "width", "height", "sha256", "error") if k in r})
+        item.update({k: r[k] for k in ("file", "width", "height", "sha256", "error",
+                                     "page_image_url", "original_error") if k in r})
         items.append(item)
 
     ok = [r for r in results if r["ok"]]
@@ -183,10 +235,10 @@ def cmd_grab(a) -> int:
         "items": items,
         **preview,
         "downloaded": len(ok),
-        "total": len(jobs),
+        "total": len(results),
         "dead_ends": dead_ends,
     })
-    print(f"[grab] {len(ok)}/{len(jobs)} valid images -> {cand}")
+    print(f"[grab] {len(ok)}/{len(results)} valid images -> {cand}")
     print(f"[manifest] {out / 'manifest.json'}")
     if dead_ends:
         print(f"[dead ends] {len(dead_ends)} recorded; see manifest.json")
@@ -425,12 +477,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--host", action="append", help="extra URL to probe (repeatable)")
     p.add_argument("--timeout", type=float, default=8)
     p.add_argument("--json", help="write results to a JSON file")
+    p.add_argument("--only", action="store_true", help="check only supplied --host URLs")
+    p.add_argument("--no-proxy", action="store_true", help="ignore app proxies; VPN/TUN may remain")
     p.set_defaults(func=cmd_probe)
 
     p = sub.add_parser("grab", help="extract + download candidates from page(s)")
     p.add_argument("--out", required=True, help="workspace directory")
     p.add_argument("--page", action="append", required=True, help="page URL (repeatable)")
-    p.add_argument("--limit", type=_positive, help="override URL limit (18/40/84)")
+    p.add_argument("--fallback", action="append", help="alternate page if no images pass (repeatable)")
+    p.add_argument("--limit", type=_positive, help="override candidate limit per source round (18/40/84)")
     p.add_argument("--workers", type=int, default=10)
     p.add_argument("--timeout", type=float, default=20)
     p.add_argument("--referer", help="override Referer for page requests")
@@ -440,12 +495,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--min-height", type=int, default=250)
     _preview_options(p)
     p.add_argument("--profile", default=None)
+    p.add_argument("--no-proxy", action="store_true", help="ignore app proxies; VPN/TUN may remain")
     p.set_defaults(func=cmd_grab)
 
     p = sub.add_parser("shortlist", help="make a preview of visually chosen IDs, without confirming")
     p.add_argument("work")
     p.add_argument("ids", nargs="+")
     p.add_argument("--mode", choices=lib.MODES)
+    p.add_argument("--tag", action="append",
+                   help="visual review: ID=clean or ID=subtitles,logo,promo,collage,uncertain")
+    p.add_argument("--zh", action="store_true", help="Chinese tags when a CJK font is installed")
     p.set_defaults(func=cmd_shortlist)
 
     p = sub.add_parser("sheet", help="regenerate numbered contact sheet(s) from a folder")
@@ -526,6 +585,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     args = build_parser().parse_args()
+    if getattr(args, "no_proxy", False):
+        urllib.request.install_opener(urllib.request.build_opener(urllib.request.ProxyHandler({})))
+        print("Application proxy disabled for this process. VPN/TUN routing may still apply.")
     try:
         return int(args.func(args) or 0)
     except (ValueError, OSError) as exc:

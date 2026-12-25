@@ -8,6 +8,7 @@ offline test exercise the real download/extract pipeline without a network.
 from __future__ import annotations
 
 import hashlib
+from html.parser import HTMLParser
 import tempfile
 import html as html_mod
 import json
@@ -33,6 +34,11 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 
 # (label, probe URL, referer). Only public, login-free hosts.
 PROBE_HOSTS = (
+    ("sina", "https://news.sina.com.cn/", None),
+    ("xinhua", "https://www.news.cn/", None),
+    ("thepaper", "https://www.thepaper.cn/", None),
+    ("douban", "https://movie.douban.com/", None),
+    ("cctv", "https://tv.cctv.com/", None),
     ("film-grab", "https://film-grab.com/?s=Yi+Yi", None),
     ("movie-screencaps", "https://movie-screencaps.com/", "https://movie-screencaps.com/"),
     ("screencapsmovie", "https://www.screencapsmovie.com/", "https://www.screencapsmovie.com/"),
@@ -94,40 +100,88 @@ def fetch(url: str, referer: str | None = None, timeout: float = 20,
     raise FetchError(f"{url}: {last}")
 
 
+def check_page(data: bytes) -> None:
+    head = data[:32768].decode("utf-8", "ignore")
+    title = re.search(r"<title\b[^>]*>(.*?)</title>", head, re.I | re.S)
+    if title and re.search(r"安全验证|验证码|bot verification|checking your browser|just a moment|captcha", title[1], re.I):
+        raise FetchError("Verification page; switch source")
+    if not data.strip():
+        raise FetchError("Empty page")
+
+
 def probe(hosts=PROBE_HOSTS, timeout: float = 8) -> list[dict]:
-    results = []
-    for name, url, referer in hosts:
+    def check(host):
+        name, url, referer = host
         try:
-            data = fetch(url, referer=referer, timeout=timeout, retries=0, max_bytes=2048)
-            results.append({"name": name, "url": url, "status": 200,
-                            "bytes": len(data), "ok": True})
+            data = fetch(url, referer=referer, timeout=timeout, retries=0, max_bytes=32768)
+            check_page(data)
+            return {"name": name, "url": url, "status": 200, "bytes": len(data), "ok": True}
         except FetchError as exc:
             m = re.search(r"HTTP (\d+)", str(exc))
-            results.append({"name": name, "url": url,
-                            "status": int(m.group(1)) if m else 0,
-                            "ok": False, "error": str(exc)})
-    return results
+            return {"name": name, "url": url, "status": int(m[1]) if m else 0,
+                    "ok": False, "error": str(exc)}
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        return list(pool.map(check, hosts))
+
+
+_NOISE = re.compile(r"/(?:icon|titlepic)/|/view/photo/(?:s|sqxs)/|/(?:ewm|qr[-_]?code|zxcode|"
+                    r"logo|sharelogo|avatar|icon|apple-touch-icon|ajax_loader)[^/]*$", re.I)
+
+
+class _PageImages(HTMLParser):
+    def __init__(self, base):
+        super().__init__()
+        self.base = base
+        self.links = {}
+
+    def add(self, raw, label=""):
+        if not raw or raw.startswith("data:"):
+            return False
+        try:
+            url = urllib.parse.urljoin(self.base, raw.strip()).split("#", 1)[0]
+            parts = urllib.parse.urlsplit(url)
+        except ValueError:
+            return False
+        if parts.scheme not in ("http", "https") and not (
+                parts.scheme == "file" and self.base.startswith("file:")):
+            return False
+        path = parts.path
+        if not (path.lower().endswith((".jpg", ".jpeg", ".png", ".webp")) or parts.hostname == "mmbiz.qpic.cn"):
+            return False
+        if _NOISE.search(path) or "/photo-gallery/thumb/" in path:
+            return False
+        url = url.replace(" ", "%20")
+        backup = bool(re.search(r"海报|定妆|宣传照|幕后|poster|promo|behind.the.scenes", label + path, re.I))
+        self.links.setdefault(url, backup)
+        return True
+
+    def handle_starttag(self, tag, attrs):
+        attr = dict(attrs)
+        label = attr.get("alt") or attr.get("title") or ""
+        if tag == "a":
+            self.add(attr.get("href"), label)
+        elif tag == "img":
+            for key in ("data-src", "data-original", "data-lazy-src", "src"):
+                if self.add(attr.get(key), label):
+                    break
 
 
 def extract_image_urls(text: str, base: str) -> list[str]:
-    """Extract direct image URLs from HTML, preserving document order."""
-    text = html_mod.unescape(text).replace("\\/", "/").replace("\\u002F", "/")
-    out: list[str] = []
-
-    def add(raw: str) -> None:
-        u = raw.strip().rstrip(");,.'\"\\")
-        if u.startswith("//"):
-            u = "https:" + u
-        if not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", u):
-            u = urllib.parse.urljoin(base, u)
-        if u not in out:
-            out.append(u)
-
-    for m in IMG_RE.finditer(text):
-        add(m.group(0))
-    for m in QPIC_RE.finditer(text):
-        add(m.group(0))
-    return out
+    """Prefer article and gallery images over page metadata and incidental assets."""
+    parser = _PageImages(base)
+    parser.feed(text)
+    parser.close()
+    if not parser.links or urllib.parse.urlsplit(base).hostname in ("www.sohu.com", "m.sohu.com"):
+        text = html_mod.unescape(text).replace("\\/", "/").replace("\\u002F", "/")
+        for pattern in (QPIC_RE, IMG_RE):
+            for match in pattern.finditer(text):
+                parser.add(match[0])
+    links = sorted(parser.links, key=parser.links.get)
+    if urllib.parse.urlsplit(base).hostname == "k.sina.com.cn":
+        # Article photos follow login icons, ads and author avatars on this site.
+        links.sort(key=lambda url: (parser.links[url], sina_original(url) is None))
+    return links
 
 
 def validate_image(data: bytes, min_width: int = 400,
@@ -170,6 +224,19 @@ def _cache_index(previous: Path | None) -> dict:
         return {}
 
 
+def sina_original(url: str) -> str | None:
+    """Only expand known Sina resize paths with an embedded original filename."""
+    parts = urllib.parse.urlsplit(url)
+    if parts.hostname != "k.sinaimg.cn" or parts.scheme not in ("https", "http"):
+        return None
+    match = re.fullmatch(
+        r"/n/(sinakd\w*/\d+/w\d+h\d+/\d{8}/[\w-]+\.(?:jpg|jpeg|png))"
+        r"/w\d+d\d+q\d+cms\.jpg", parts.path, re.I)
+    if match:
+        return f"{parts.scheme}://n.sinaimg.cn/{match[1]}"
+    return None
+
+
 def download_jobs(jobs: list[dict], outdir: Path, workers: int = 10,
                   timeout: float = 20, min_width: int = 400,
                   min_height: int = 250,
@@ -181,24 +248,34 @@ def download_jobs(jobs: list[dict], outdir: Path, workers: int = 10,
     def one(job: dict) -> dict:
         dest = outdir / f"{job['id']}.jpg"
         old = index.get(job["id"], {})
-        checked = None
-        if (previous and old.get("file") == dest.name and old.get("url") == job["url"]
-                and old.get("source_page") == job.get("source_page") and old.get("sha256")):
-            try:
-                data = (previous / "candidates" / dest.name).read_bytes()
-                if hashlib.sha256(data).hexdigest() == old["sha256"]:
+        original = sina_original(job["url"])
+        if original:
+            job = {**job, "page_image_url": job["url"]}
+        for url in ([original, job["url"]] if original else [job["url"]]):
+            checked = None
+            if (previous and old.get("file") == dest.name and old.get("url") == url
+                    and old.get("source_page") == job.get("source_page") and old.get("sha256")):
+                try:
+                    data = (previous / "candidates" / dest.name).read_bytes()
+                    if hashlib.sha256(data).hexdigest() == old["sha256"]:
+                        checked = validate_image(data, min_width, min_height)
+                except OSError:
+                    pass
+            if checked is None:
+                try:
+                    data = fetch(url, referer=job.get("referer"), timeout=timeout,
+                                 retries=0 if original else 1)
                     checked = validate_image(data, min_width, min_height)
-            except OSError:
-                pass
-        if checked is None:
-            try:
-                data = fetch(job["url"], referer=job.get("referer"),
-                             timeout=timeout, retries=1)
-            except FetchError as exc:
-                return {**job, "ok": False, "error": str(exc)}
-            checked = validate_image(data, min_width, min_height)
-        if checked is None:
-            return {**job, "ok": False, "error": "invalid image or below minimum size"}
+                    error = "invalid image or below minimum size"
+                except FetchError as exc:
+                    error = str(exc)
+                if checked is None:
+                    if url == original:
+                        job["original_error"] = error
+                        continue
+                    return {**job, "ok": False, "error": error}
+            job = {**job, "url": url}
+            break
         _, (w, h) = checked
         dest.write_bytes(data)
         return {**job, "ok": True, "file": dest.name, "width": w, "height": h,
@@ -265,6 +342,20 @@ def preview_batch(rows: list[dict], out: Path, mode: str, per: int | None, cols:
         with Image.open(out / "candidates" / row["file"]) as im:
             im.thumbnail((240, 150))
             cells.append((row["id"], im.convert("RGB")))
+    # Defer similar frames without losing their IDs or hiding originals.
+    first, later, signatures = [], [], []
+    for cid, thumb in cells:
+        if len(first) < per:
+            sig = thumb.resize((12, 8)).tobytes()
+            ratio = thumb.width / thumb.height
+            if not any(abs(ratio - r) < 0.04 and
+                       sum(abs(a - b) for a, b in zip(sig, other)) < 3 * len(sig)
+                       for r, other in signatures):
+                signatures.append((ratio, sig))
+                first.append((cid, thumb))
+                continue
+        later.append((cid, thumb))
+    cells = first + later
     paths = contact_sheet(cells, out, per=per, cols=min(cols, per, len(cells))) if cells else []
     pages = [[cid for cid, _ in cells[i:i + per]] for i in range(0, len(cells), per)]
     info = {"mode": mode, "target": settings["target"], "pages": pages,
@@ -274,7 +365,8 @@ def preview_batch(rows: list[dict], out: Path, mode: str, per: int | None, cols:
 
 def contact_sheet(items: list[tuple[str, Image.Image]], outdir: Path,
                   prefix: str = "contact", cell: tuple[int, int] = (240, 150),
-                  cols: int = 6, per: int = 42, label_h: int = 20) -> list[Path]:
+                  cols: int = 6, per: int = 42, label_h: int = 20,
+                  label_font=None) -> list[Path]:
     """Numbered sheets. Aspect ratio is preserved; nothing is cropped away."""
     outdir.mkdir(parents=True, exist_ok=True)
     W, H = cell
@@ -289,7 +381,7 @@ def contact_sheet(items: list[tuple[str, Image.Image]], outdir: Path,
             thumb = im.convert("RGB")
             thumb.thumbnail((W, H))
             sheet.paste(thumb, (x + (W - thumb.width) // 2, y + (H - thumb.height) // 2))
-            draw.text((x + 4, y + H + 2), str(label), fill=(10, 10, 10))
+            draw.text((x + 4, y + H + 2), str(label), font=label_font, fill=(10, 10, 10))
         p = outdir / f"{prefix}_{start // per + 1}.jpg"
         sheet.save(p, quality=88)
         paths.append(p)

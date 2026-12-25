@@ -6,6 +6,31 @@ Verified in a four-round field run on 2026-11-05/06 from a Windows host.
 **Availability drifts.** Always run `still.py probe` first and record what your
 environment actually sees. A date-stamped observation beats a stale table.
 
+## Picking a route
+
+Start with a short title query such as 流浪地球2 剧照 or the original title
+plus stills. Check the version and filter by scene visually. Add one term
+at a time. Try Sina, Xinhua and CCTV for films, The Paper and episode recaps
+for TV, and Douban photo pages for animation. Try Chinese reviews for foreign
+films if FilmGrab is unavailable. Check captions and exclude unrelated news
+photos. Search results alone do not establish provenance.
+
+Find alternate pages for the same work. Run
+`grab --out ./work --page URL --fallback ALT` (repeatable). Only when no primary
+image decodes at the required size does a single backup round run, with its own
+candidate limit. Visually unrelated results require the agent to switch sources.
+For known Sina resize paths, try the original first and fall back to the displayed
+image. Check decoded dimensions. The manifest records the displayed link in
+`page_image_url` and the actual download in `url`. Agents supply shortlist tags
+after viewing. Chinese labels fall back to English without a supported font.
+
+Use `probe --only --host URL` for a specific page, then `grab --out ./sample
+--page URL --limit 1`. A failed first image is inconclusive. Try another page
+if blocked. A quote endpoint can fail even when its homepage opens. For
+diagnostics only, `--no-proxy` on probe or grab skips application proxies in
+this process. It cannot verify the current route or disable VPN/TUN.
+Record page access, decoded image size and visual match separately.
+
 ## Priority table
 
 | Priority | Source | Provides | Required parameters / headers | Limits |
