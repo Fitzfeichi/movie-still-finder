@@ -31,6 +31,10 @@ In editorial mode, picking an original is enough. If you ask for a crop or new s
 
 For TV shows, the assistant looks for stills in episode recaps and reviews. A gallery may lack the exact frame. The assistant should identify nearby scenes and added subtitles explicitly. Source links help you check where a still came from. Check image permissions separately before publishing.
 
+## How many choices?
+
+Ask for **quick** (3), **standard** (6, the default) or **deep** (9) per illustration. Your assistant checks more previews if needed and can return fewer good matches. All originals remain available.
+
 ## Get started
 
 Place the entire `movie-still-finder` folder in your assistant's skills directory or point it to [SKILL.md](SKILL.md). Send the example above to try it.

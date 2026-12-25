@@ -75,16 +75,67 @@ def cmd_probe(a) -> int:
     return 0
 
 
+def _positive(value):
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("expected a positive number")
+    return number
+
+
+def _preview_options(p):
+    p.add_argument("--mode", choices=lib.MODES, default="standard",
+                   help="quick / standard / deep: recommend 3 / 6 / 9 per illustration")
+    p.add_argument("--per", type=_positive, help="override preview page size (12/24/42)")
+    p.add_argument("--cols", type=_positive, default=6)
+
+
+def _preview(a, results, out):
+    sheets, info = lib.preview_batch(results, out, a.mode, a.per, a.cols)
+    if sheets:
+        print(f"[{a.mode}] {info['unique']} unique, {len(info['duplicates'])} repeats kept. "
+              f"Inspect {out / sheets[0]} first. Aim for {info['target']} strong picks. "
+              f"More pages if needed: {len(sheets)-1}.")
+    return {"sheets": sheets, "preview": info}
+
+
+def cmd_shortlist(a):
+    """Show visually chosen IDs without confirming an editorial selection."""
+    work = Path(a.work)
+    data = json.loads((work / "manifest.json").read_text(encoding="utf-8"))
+    mode = a.mode or data.get("preview", {}).get("mode", "standard")
+    target = lib.MODES[mode]["target"]
+    if len(a.ids) > target:
+        raise ValueError(f"{mode} accepts up to {target} picks per illustration")
+    rows = {r["id"]: r for r in data["items"] if r.get("ok")}
+    seen, items = set(), []
+    for cid in a.ids:
+        if cid not in rows or not re.fullmatch(r"[\w-]+", cid):
+            raise ValueError(f"Unknown candidate: {cid}")
+        row = rows[cid]
+        path = work / "candidates" / f"{cid}.jpg"
+        if path.name != row["file"] or lib._digest(path) != row.get("sha256"):
+            raise ValueError(f"Candidate changed: {cid}")
+        if row["sha256"] in seen:
+            raise ValueError(f"Duplicate candidate: {cid}")
+        seen.add(row["sha256"])
+        items.append((cid, _open_rgb(path)))
+    sheet = lib.contact_sheet(items, work, prefix="shortlist", cell=(400, 240),
+                              cols=min(3, len(items)))[0]
+    print(f"[{mode}] {len(items)}/{target} visual picks -> {sheet}")
+    for cid in a.ids:
+        row = rows[cid]
+        print(f"{cid} {row['width']}x{row['height']} {row['source_page']} {row['url']}")
+    return 0
+
+
 def cmd_grab(a) -> int:
     out = Path(a.out).resolve()
     profile = lib.load_profile(a.profile)
     previous = lib.archive_run(out)
     sources, jobs, dead_ends = [], [], []
-    remaining = a.limit
+    limit = a.limit or lib.MODES[a.mode]["limit"]
 
     for i, page in enumerate(a.page, 1):
-        if remaining is not None and remaining <= 0:
-            break
         referer = a.referer or page
         # Page requests use the page URL; image CDNs usually want the site root.
         image_referer = a.image_referer or _origin(page) or referer
@@ -92,9 +143,7 @@ def cmd_grab(a) -> int:
             data = lib.fetch(page, referer=referer, timeout=a.timeout, retries=1)
             (out / f"page_{i}.html").write_bytes(data)
             urls = lib.extract_image_urls(data.decode("utf-8", "ignore"), page)
-            if remaining is not None:
-                urls = urls[:remaining]
-                remaining -= len(urls)
+            urls = urls[:limit]
             sources.append({"index": i, "page": page, "status": 200,
                             "urls_found": len(urls), "fetched_at": lib.now_iso()})
             print(f"[page {i}] {len(urls)} image URLs from {page[:90]}")
@@ -106,6 +155,7 @@ def cmd_grab(a) -> int:
             dead_ends.append({"page": page, "error": str(exc), "action": "skipped / switched source"})
             print(f"[page {i}] FAIL {page[:90]}: {exc}", file=sys.stderr)
 
+    jobs = lib.mix_sources(jobs)[:limit]
     if not jobs:
         print("No image URLs found. Check the page, Referer, or try another source "
               "(see references/sources.md).", file=sys.stderr)
@@ -125,27 +175,21 @@ def cmd_grab(a) -> int:
         items.append(item)
 
     ok = [r for r in results if r["ok"]]
-    sheets = []
-    if ok:
-        sheet_items = [(r["id"], _open_rgb(cand / r["file"])) for r in ok]
-        sheets = lib.contact_sheet(sheet_items, out, per=a.per, cols=a.cols)
+    preview = _preview(a, results, out)
     lib.write_manifest(out / "manifest.json", {
         "generated_at": lib.now_iso(),
         "profile": profile.get("name"),
         "sources": sources,
         "items": items,
-        "sheets": [p.name for p in sheets],
+        **preview,
         "downloaded": len(ok),
         "total": len(jobs),
         "dead_ends": dead_ends,
     })
     print(f"[grab] {len(ok)}/{len(jobs)} valid images -> {cand}")
-    for p in sheets:
-        print(f"[sheet] {p}")
     print(f"[manifest] {out / 'manifest.json'}")
     if dead_ends:
         print(f"[dead ends] {len(dead_ends)} recorded; see manifest.json")
-    print("Next: open the contact sheet with a vision model, note the number.")
     return 0 if ok else 1
 
 
@@ -228,13 +272,10 @@ def cmd_frames(a) -> int:
                                 min_height=a.min_height)
     ok = [r for r in results if r["ok"]]
     print(f"[frames] page {a.page}: {len(nums)} frame numbers, {len(ok)} downloaded")
-    if ok:
-        items = [(r["id"], _open_rgb(out / "candidates" / r["file"])) for r in ok]
-        for p in lib.contact_sheet(items, out, per=a.per, cols=a.cols):
-            print(f"[sheet] {p}")
+    preview = _preview(a, results, out)
     lib.write_manifest(out / "manifest.json", {
         "generated_at": lib.now_iso(), "source_page": gallery, "profile": profile.get("name"),
-        "items": results, "sheets": [], "dead_ends": []})
+        "items": results, **preview, "dead_ends": []})
     return 0 if ok else 1
 
 
@@ -389,7 +430,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("grab", help="extract + download candidates from page(s)")
     p.add_argument("--out", required=True, help="workspace directory")
     p.add_argument("--page", action="append", required=True, help="page URL (repeatable)")
-    p.add_argument("--limit", type=int, default=40, help="max image URLs, default 40")
+    p.add_argument("--limit", type=_positive, help="override URL limit (18/40/84)")
     p.add_argument("--workers", type=int, default=10)
     p.add_argument("--timeout", type=float, default=20)
     p.add_argument("--referer", help="override Referer for page requests")
@@ -397,10 +438,15 @@ def build_parser() -> argparse.ArgumentParser:
                    help="override Referer for image CDN requests (default: site root)")
     p.add_argument("--min-width", type=int, default=400)
     p.add_argument("--min-height", type=int, default=250)
-    p.add_argument("--per", type=int, default=42, help="cells per contact sheet")
-    p.add_argument("--cols", type=int, default=6)
+    _preview_options(p)
     p.add_argument("--profile", default=None)
     p.set_defaults(func=cmd_grab)
+
+    p = sub.add_parser("shortlist", help="make a preview of visually chosen IDs, without confirming")
+    p.add_argument("work")
+    p.add_argument("ids", nargs="+")
+    p.add_argument("--mode", choices=lib.MODES)
+    p.set_defaults(func=cmd_shortlist)
 
     p = sub.add_parser("sheet", help="regenerate numbered contact sheet(s) from a folder")
     p.add_argument("dir")
@@ -427,8 +473,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--timeout", type=float, default=20)
     p.add_argument("--min-width", type=int, default=400)
     p.add_argument("--min-height", type=int, default=250)
-    p.add_argument("--per", type=int, default=42)
-    p.add_argument("--cols", type=int, default=6)
+    _preview_options(p)
     p.set_defaults(func=cmd_frames)
 
     p = sub.add_parser("full", help="download one high-resolution frame by number")

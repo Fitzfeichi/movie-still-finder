@@ -92,6 +92,40 @@ def main() -> int:
         check(manifest["sheets"] == ["contact_1.jpg", "contact_2.jpg"],
               "sheets listed in manifest")
 
+        # One source repeats a file from another. Both originals must stay selectable.
+        pool = tmp / "pool"
+        mix = tmp / "mix.html"
+        mix.write_text(page.read_text(encoding="utf-8"), encoding="utf-8")
+        for mode, count, per in [("quick", 3, 12), ("standard", 6, 24), ("deep", 9, 42)]:
+            opts = [] if mode == "standard" else ["--mode", mode]
+            run("grab", "--out", pool, "--page", page.as_uri(), "--page", mix.as_uri(), *opts)
+            data = json.loads((pool / "manifest.json").read_text(encoding="utf-8"))
+            preview = data["preview"]
+            check(preview["target"] == count and preview["mode"] == mode, mode + " recommendation target")
+            check(preview["unique"] + len(preview["duplicates"]) == data["downloaded"]
+                  == len(list((pool / "candidates").glob("*.jpg")))
+                  and preview["duplicates"]["p2_01"] == "p1_01", mode + " duplicates retained")
+            ids = preview["pages"][0][:count]
+            check(len(ids) == count and len(preview["pages"][0]) <= per, mode + " page size")
+            run("shortlist", pool, *ids)
+            check((pool / "shortlist_1.jpg").is_file() and not (pool / "review.json").exists(),
+                  mode + " shortlist is not approval")
+            run("shortlist", pool, *ids, "p1_10", expect=1)
+        run("shortlist", pool, "p1_01", "p2_01", expect=1)
+        run("shortlist", pool, "unknown", expect=1)
+        run("shortlist", pool, "p2_01")
+        run("grab", "--out", pool, "--page", page.as_uri(), "--page", mix.as_uri(),
+            "--limit", "4", "--per", "1")
+        data = json.loads((pool / "manifest.json").read_text(encoding="utf-8"))
+        check(data["preview"]["pages"] == [["p1_02"], ["p1_01"]] and data["downloaded"] == 4,
+              "balanced sources, pagination and explicit limit")
+        check(not (pool / "shortlist_1.jpg").exists(), "old shortlist archived on new batch")
+        run("sheet", pool / "candidates", "--out", tmp / "all", "--per", "1")
+        check(len(list((tmp / "all").glob("contact_*.jpg"))) == 4, "full preview includes duplicates")
+        run("grab", "--out", pool, "--page", page.as_uri(), "--mode", "invalid", expect=2)
+        run("grab", "--out", pool, "--page", page.as_uri(), "--limit", "0", expect=2)
+        check(len(list((pool / "candidates").glob("*.jpg"))) == 4, "invalid options leave batch intact")
+
         # 4. Regenerating a sheet from an existing folder.
         run("sheet", candidates, "--per", "6", "--cols", "3", "--out", work)
         check((work / "contact_1.jpg").is_file(), "sheet regeneration works")

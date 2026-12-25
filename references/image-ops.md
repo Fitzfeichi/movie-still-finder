@@ -19,7 +19,7 @@ All operations live in `scripts/still_lib.py` and are exposed through
 
 ```
 cells:      200-300 px wide, aspect preserved
-per sheet:  42-70 cells (long single images are hard to read)
+per sheet:  grab/frames 12, 24 or 42 cells by mode. Standalone sheet defaults to 42.
 label:      number printed under each cell, matching the candidate id
 background: light neutral
 ```

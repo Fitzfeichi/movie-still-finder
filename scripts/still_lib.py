@@ -151,7 +151,7 @@ def archive_run(work: Path) -> Path | None:
     """Keep previous grab/frames outputs together, outside the active candidate set."""
     work.mkdir(parents=True, exist_ok=True)
     outputs = [p for p in work.iterdir() if p.name in ("manifest.json", "candidates", "review.json")
-               or re.fullmatch(r"page_[0-9]+\.html|contact_[0-9]+\.jpg", p.name)]
+               or re.fullmatch(r"page_[0-9]+\.html|(?:contact|shortlist)_[0-9]+\.jpg", p.name)]
     if not outputs:
         return None
     previous = Path(tempfile.mkdtemp(prefix="previous-", dir=work))
@@ -206,6 +206,70 @@ def download_jobs(jobs: list[dict], outdir: Path, workers: int = 10,
 
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         return list(pool.map(one, jobs))
+
+
+# Per illustration: recommended picks, first-pass page size, default grab URL limit.
+MODES = {
+    "quick": {"target": 3, "per": 12, "limit": 18},
+    "standard": {"target": 6, "per": 24, "limit": 40},
+    "deep": {"target": 9, "per": 42, "limit": 84},
+}
+
+
+def mix_sources(rows: list[dict]) -> list[dict]:
+    """Interleave pages so one large gallery cannot consume the whole budget."""
+    from itertools import zip_longest
+    groups = {}
+    for row in rows:
+        groups.setdefault(row["source_page"], []).append(row)
+    return [r for group in zip_longest(*groups.values()) for r in group if r]
+
+
+def _overview(rows: list[dict], per: int) -> list[dict]:
+    """Spread the first page across each gallery, then retain the unseen frames."""
+    mixed = mix_sources(rows)
+    if len(mixed) <= per:
+        return mixed
+    from collections import Counter
+    slots = Counter(r["source_page"] for r in mixed[:per])
+    groups = {}
+    for row in mixed:
+        groups.setdefault(row["source_page"], []).append(row)
+    first = []
+    for page, count in slots.items():
+        group = groups[page]
+        for i in range(count):
+            first.append(group[(2 * i + 1) * len(group) // (2 * count)])
+    shown = {r["id"] for r in first}
+    return mix_sources(first) + [r for r in mixed if r["id"] not in shown]
+
+
+def preview_batch(rows: list[dict], out: Path, mode: str, per: int | None, cols: int):
+    """All originals remain addressable. Suppress only byte-identical previews."""
+    settings = MODES[mode]
+    per = per or settings["per"]
+    seen, duplicates, unique = {}, {}, []
+    for row in rows:
+        if not row["ok"]:
+            continue
+        key = row["sha256"]
+        if key in seen:
+            duplicates[row["id"]] = seen[key]
+        else:
+            seen[key] = row["id"]
+            unique.append(row)
+
+    # Keep full-size buffers out of the preview list, even for long galleries.
+    cells = []
+    for row in _overview(unique, per):
+        with Image.open(out / "candidates" / row["file"]) as im:
+            im.thumbnail((240, 150))
+            cells.append((row["id"], im.convert("RGB")))
+    paths = contact_sheet(cells, out, per=per, cols=min(cols, per, len(cells))) if cells else []
+    pages = [[cid for cid, _ in cells[i:i + per]] for i in range(0, len(cells), per)]
+    info = {"mode": mode, "target": settings["target"], "pages": pages,
+            "unique": len(cells), "duplicates": duplicates}
+    return [p.name for p in paths], info
 
 
 def contact_sheet(items: list[tuple[str, Image.Image]], outdir: Path,

@@ -43,9 +43,14 @@ memory** (`Image.open(BytesIO(data))`, check minimum dimensions) before writing
 anything to disk — bad responses and decoration icons are common. Never invent
 a URL; only download what a page actually returned.
 
-**7. Build a numbered contact sheet.** 200-300 px cells, 42-70 cells per sheet,
+**7. Build a numbered contact sheet.** 200-300 px cells, 12/24/42 cells per grab sheet by mode,
 number printed under each cell, original aspect ratio preserved (do not crop
 away subtitles in the preview). `still.py grab` and `still.py sheet` do this.
+
+Start with the first page. Check the next only when needed. Use the current manifest's
+`preview.pages` for IDs and `preview.duplicates` for repeated files. Run `shortlist`
+on visually chosen IDs for a compact sheet with source links. Never treat it as approval.
+See [search budgets](../SKILL.md) for targets and stop rules.
 
 **8. VISUAL PICK — cannot be skipped.** Show the sheet to a vision-capable model
 or the human and ask which number matches the scene. Resolve "first row, second

@@ -23,17 +23,32 @@ Agent 把“沉默”转成看得见的线索，例如两个人各自望向一�
 - **必须看图。** 文件名只能定位候选，无法说明画面是否贴合文章。
 - **先核实再找图。** 具体的台词、场景或集数都要核对。有些流传很广的说法只是影评概括，见[事实核查](references/fact-check.zh-CN.md)。
 
-## 2. 快速上手（默认通用模式）
+## 2. 每个配图需求用哪种模式
+
+| 模式 | 从哪里找 | 每轮最多尝试的图片链接 | 每页预览 | 推荐目标 |
+|---|---|---:|---:|---:|
+| 快速 quick | 先找最合适的来源 | 18 | 12 | 3 张 |
+| 标准 standard（默认） | 比较多个合适来源 | 40 | 24 | 6 张 |
+| 深度 deep | 多个来源、不同画面思路 | 84 | 42 | 9 张 |
+
+模式决定搜索范围，通用或公众号配置决定由谁确认，两者独立。给 `grab` 或 `frames` 加 `--mode quick` 或 `--mode deep` 即可切换。链接上限仅适用于 `grab`，可用 `--limit` 覆盖。每页数量可用 `--per` 调整。
+
+- 只读当前需要的一种语言、一份手册。同一需求尽量沿用已核实的资料和预览，发生变化或存在疑问再核对。
+- 多次传入 `--page` 可比较多个页面。先看第一张编号预览，首屏从不同页面和不同位置取样。只有文件内容完全相同的图片会合并展示，原件和编号全部保留。
+- 看图后，用实际编号执行类似 `python scripts/still.py shortlist ./work p1_02 p2_03` 的命令，查看推荐拼图和对应来源。只为推荐图写详细说明。入围图片或看不清的细节再打开大图。
+- 画面贴题、来源可靠且数量足够时停止。不足时先翻下一页，再换来源。宁可少推荐，也不凑数。指定某个镜头时，找到准确画面即可停止，不能只看首页就断言没有。
+
+### 快速上手（默认通用模式）
 
 从项目根目录执行。下面是历史测试用的图库地址，源站可用性会变化。先用 `probe` 探测，再试一张实际图片。`--image-referer` 通常使用站点根地址。
 
 ```bash
 python -m pip install -r requirements.txt
 python scripts/still.py probe
-python scripts/still.py grab --out ./work --page "https://movie-screencaps.com/avatar-2009/page/114" --image-referer "https://movie-screencaps.com/" --limit 40
+python scripts/still.py grab --out ./work --page "https://movie-screencaps.com/avatar-2009/page/114" --image-referer "https://movie-screencaps.com/" --mode standard
 ```
 
-在 `work/candidates/` 找候选，在 `work/manifest.json` 看来源，打开 `work/contact_1.jpg` 等编号预览。需要重新拼图时执行 `python scripts/still.py sheet ./work/candidates --out ./work`。
+在 `work/candidates/` 找候选，在 `work/manifest.json` 看来源，打开 `work/contact_1.jpg` 等编号预览。查看全部候选（含重复图）时执行 `python scripts/still.py sheet ./work/candidates --out ./all-previews`。
 
 参考[选图模板](examples/sample-picks.json)准备 `picks.json`，把示例编号和片名换成实际值。假设选中 `p1_02`，需要裁去底部 100 像素的字幕。先执行第一行，打开成品检查，再执行第二行。
 
