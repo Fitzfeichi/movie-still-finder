@@ -33,13 +33,14 @@ model to infer content from `p1_07.jpg`.
 ## Cropping burned-in subtitles — `crop`
 
 ```
-python scripts/still.py crop in.jpg --bottom 100 -o clean.jpg
+python scripts/still.py crop in.jpg --bottom 100 --for-subtitle-removal -o clean.jpg
 ```
 
 - 95-100 px from the bottom removes the subtitle strip **and** the usual
   bottom-right platform watermark in one reversible step.
 - Use ~58 px when you only need to clear the original subtitle before
   compositing a new one.
+- Omit --for-subtitle-removal for ordinary crops. This flag records intent only.
 - Always re-open the result visually: some films place subtitles higher.
 
 ## Compositing a subtitle — `subtitle`

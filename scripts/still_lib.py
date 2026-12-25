@@ -361,7 +361,12 @@ def _edit_record(path: Path) -> dict:
     data = json.loads(record.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or data.get("output_sha256") != _digest(path):
         raise ValueError(f"Edited image does not match its record: {path}")
+    if not isinstance(data.get("steps"), list) or not all(isinstance(s, str) for s in data["steps"]):
+        raise ValueError(f"Invalid edit steps: {path}")
     return data
+
+
+SUBTITLE_COMPOSITED = "subtitle composited"
 
 
 def save_edit(src: Path, dest: Path, image: Image.Image, step: str, **options) -> None:
@@ -442,7 +447,7 @@ def deliver(work: Path, picks_path: Path, profile: dict, out: Path) -> dict:
             "height": h,
             "processed": processed,
             "edited_file": pick.get("edited_file"),
-            "subtitle_composited": "subtitle" in str(processed).lower(),
+            "subtitle_composited": SUBTITLE_COMPOSITED in processed,
             "note": pick.get("note", ""),
         })
         chosen_paths.append((dst, f"{name} | {pick.get('note', '')}"))

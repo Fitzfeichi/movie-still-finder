@@ -275,7 +275,10 @@ def cmd_crop(a) -> int:
     if not 0 < a.bottom < original.height:
         raise ValueError("Crop must remove fewer rows than the image height and at least one row.")
     result = lib.crop_bottom(original, a.bottom)
-    lib.save_edit(src, dest, result, f"cropped {a.bottom}px bottom", quality=92)
+    step = f"cropped {a.bottom}px bottom"
+    if a.for_subtitle_removal:
+        step += " for subtitle removal"
+    lib.save_edit(src, dest, result, step, quality=92)
     print(f"[crop] {dest} {result.size} (removed {a.bottom}px from bottom)")
     print("Re-open it visually: some films place subtitles higher.")
     return 0
@@ -289,7 +292,7 @@ def cmd_subtitle(a) -> int:
     dest = Path(a.output) if a.output else src.with_name(src.stem + "_subtitled.png")
     result = lib.composite_subtitle(_open_rgb(src), a.text,
                                     second_line=a.second_line, font_path=a.font)
-    lib.save_edit(src, dest, result, "subtitle composited")
+    lib.save_edit(src, dest, result, lib.SUBTITLE_COMPOSITED)
     print(f"[subtitle] {dest} {result.size}")
     print("LABEL AS COMPOSITED: this subtitle is not present in the original frame.")
     if a.note:
@@ -425,6 +428,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("crop", help="remove burned-in subtitles / watermark at bottom")
     p.add_argument("image")
     p.add_argument("--bottom", type=int, default=100)
+    p.add_argument("--for-subtitle-removal", action="store_true",
+                   help="record the purpose of the crop; verify the result visually")
     p.add_argument("-o", "--output", default=None)
     p.set_defaults(func=cmd_crop)
 

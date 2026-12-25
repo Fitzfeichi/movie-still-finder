@@ -63,6 +63,11 @@ For an edit, set `edited_file` relative to the work directory. Keep the adjacent
 Delivery checks both files against their recorded hashes and uses the recorded steps.
 A missing or mismatched edit fails before any picks are copied.
 
+The subtitle_composited flag reports whether this edit history includes a
+subtitle command. It does not detect existing text in an original image.
+Use crop --for-subtitle-removal to record the purpose of a crop, then inspect
+the result visually. When replacing subtitles, both steps remain in processed.
+
 ## manifest.json schema
 
 `grab` writes a per-workspace manifest; `deliver` writes a per-delivery one.

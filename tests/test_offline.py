@@ -167,6 +167,36 @@ def main() -> int:
         run("deliver", work, "--picks", trial, "--out", tmp / "chain")
         check((tmp / "chain/selected" / sub.name).read_bytes() == sub.read_bytes(),
               "later edit of a crop retains the original association")
+        # Compare actual delivery records for five variants of the same input.
+        plain = work / "plain.jpg"
+        removed = work / "removed.jpg"
+        added = work / "added.png"
+        replaced = work / "replaced.png"
+        run("crop", original, "--bottom", "10", "-o", plain)
+        run("crop", original, "--bottom", "100", "--for-subtitle-removal", "-o", removed)
+        run("subtitle", original, "ADDED", "-o", added)
+        run("subtitle", removed, "REPLACEMENT", "-o", replaced)
+        removal = "cropped 100px bottom for subtitle removal"
+        cases = [
+            (original, ["none"], False),
+            (plain, ["cropped 10px bottom"], False),
+            (removed, [removal], False),
+            (added, ["subtitle composited"], True),
+            (replaced, [removal, "subtitle composited"], True),
+        ]
+        variants = [{"id": "p1_02"} if path == original else
+                    {"id": "p1_02", "edited_file": path.name} for path, _, _ in cases]
+        trial.write_text(json.dumps({"picks": variants}), encoding="utf-8")
+        review = tmp / "review"
+        run("deliver", work, "--picks", trial, "--out", review)
+        rows = json.loads((review / "manifest.json").read_text(encoding="utf-8"))["items"]
+        check(len(rows) == len(cases), "all subtitle variants delivered")
+        for row, (path, steps, flag) in zip(rows, cases):
+            check(row["processed"] == steps and row["subtitle_composited"] is flag
+                  and (review / row["file"]).read_bytes() == path.read_bytes(),
+                  f"{row['file']} {row['width']}x{row['height']} {row['processed']} "
+                  f"composited={row['subtitle_composited']}")
+
         clean.write_bytes(original.read_bytes())
         bad = run("deliver", work, "--picks", picks, "--out", tmp / "bad", expect=1)
         check("does not match its record" in bad.stderr, "replaced crop rejected")
