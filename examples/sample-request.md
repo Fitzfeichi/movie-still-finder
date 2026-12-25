@@ -58,6 +58,10 @@ resolved against the sheet layout, not the filesystem order.
 
 ```bash
 python scripts/still.py crop work/candidates/p1_02.jpg --bottom 100 -o work/clean.jpg
+# Only after an explicit selection. For edits, show results and wait for a second reply.
+python scripts/still.py review ./work select --picks picks.json --reply "$SELECTION_REPLY"
+# Edited picks only, after preview approval:
+python scripts/still.py review ./work edits --picks picks.json --reply "$EDIT_REPLY"
 python scripts/still.py deliver ./work --picks picks.json \
   --profile profiles/editorial-wechat.json --out ./delivery
 ```

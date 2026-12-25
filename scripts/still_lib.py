@@ -150,7 +150,7 @@ def validate_image(data: bytes, min_width: int = 400,
 def archive_run(work: Path) -> Path | None:
     """Keep previous grab/frames outputs together, outside the active candidate set."""
     work.mkdir(parents=True, exist_ok=True)
-    outputs = [p for p in work.iterdir() if p.name in ("manifest.json", "candidates")
+    outputs = [p for p in work.iterdir() if p.name in ("manifest.json", "candidates", "review.json")
                or re.fullmatch(r"page_[0-9]+\.html|contact_[0-9]+\.jpg", p.name)]
     if not outputs:
         return None
@@ -401,6 +401,58 @@ def _selected_version(work: Path, original: Path, pick: dict) -> tuple[Path, lis
     return edited, record["steps"]
 
 
+def _review_snapshot(work: Path, picks: dict, include_edits: bool) -> dict:
+    """Bind the decision to the batch, choices, placements and actual image bytes."""
+    manifest = work / "manifest.json"
+    rows = json.loads(manifest.read_text(encoding="utf-8"))["items"]
+    available = {str(row["id"]): row for row in rows if row.get("ok")}
+    if not picks.get("picks"):
+        raise ValueError("Select at least one candidate")
+    snapshot = {"batch": _digest(manifest), "picks": picks, "originals": [], "edits": []}
+    for pick in picks["picks"]:
+        cid = str(pick.get("id", ""))
+        row = available.get(cid)
+        if not row or not re.fullmatch(r"[\w-]+", cid):
+            raise ValueError(f"Unknown candidate: {cid}")
+        src = _find_candidate(work / "candidates", cid)
+        if not src:
+            raise ValueError(f"Missing candidate: {cid}")
+        digest = _digest(src)
+        if row.get("sha256", digest) != digest:
+            raise ValueError(f"Changed candidate: {cid}")
+        snapshot["originals"].append(digest)
+        if include_edits and "edited_file" in pick:
+            edited, steps = _selected_version(work, src, pick)
+            snapshot["edits"].append([_digest(edited), steps])
+    return snapshot
+
+
+def review(work: Path, picks: dict, stage: str, reply: str = "") -> None:
+    """Record the editor's reply locally or validate it before any delivery writes."""
+    path = work / "review.json"
+    if stage == "reset":
+        write_manifest(path, {})
+        return
+    if stage != "check" and not reply.strip():
+        raise ValueError("Wait for an explicit editor reply")
+    if stage == "select":
+        write_manifest(path, {"selection": _review_snapshot(work, picks, False),
+                              "selection_reply": reply.strip(), "selected_at": now_iso()})
+        return
+    record = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    snapshot = _review_snapshot(work, picks, True)
+    edits, snapshot["edits"] = snapshot["edits"], []
+    if not record.get("selection_reply") or record.get("selection") != snapshot:
+        raise ValueError("Selection confirmation required for this batch and picks")
+    if stage == "edits":
+        if not edits:
+            raise ValueError("No edits to confirm")
+        record.update(edits=edits, edits_reply=reply.strip(), approved_at=now_iso())
+        write_manifest(path, record)
+    elif edits and (not record.get("edits_reply") or edits != record.get("edits")):
+        raise ValueError("Show the current edits and wait for edit confirmation")
+
+
 def deliver(work: Path, picks_path: Path, profile: dict, out: Path) -> dict:
     """Copy picks into a delivery. Every candidate is kept; nothing is removed."""
     work, out = Path(work), Path(out)
@@ -409,6 +461,11 @@ def deliver(work: Path, picks_path: Path, profile: dict, out: Path) -> dict:
     work_manifest_path = work / "manifest.json"
     work_manifest = (json.loads(work_manifest_path.read_text(encoding="utf-8"))
                      if work_manifest_path.is_file() else {"items": [], "sources": []})
+    needs_review = rules.get("human_picks") or not rules.get("auto_finalize", True)
+    if work_manifest.get("profile") == "editorial-wechat" and not needs_review:
+        raise ValueError("Use the editorial-wechat profile for this workspace")
+    if needs_review:
+        review(work, picks_data, "check")
     by_id = {item["id"]: item for item in work_manifest.get("items", []) if item.get("ok")}
     cand_dir = work / "candidates"
     selected_dir = out / "selected"

@@ -77,6 +77,10 @@ See `references/image-ops.md` for the gradient-vs-black-band rule.
 
 ```bash
 python scripts/still.py rules --profile profiles/editorial-wechat.json
+# Only after an explicit selection. For edits, show results and wait for a second reply.
+python scripts/still.py review ./work select --picks picks.json --reply "$SELECTION_REPLY"
+# Edited picks only, after preview approval:
+python scripts/still.py review ./work edits --picks picks.json --reply "$EDIT_REPLY"
 python scripts/still.py deliver ./work --picks picks.json \
   --profile profiles/editorial-wechat.json --out ./delivery
 ```

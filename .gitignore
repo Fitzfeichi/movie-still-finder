@@ -19,6 +19,7 @@ deliverables/
 candidates/
 contact_*.jpg
 manifest.json
+review.json
 tests/_fixtures/
 
 # Secrets and local environment (defence in depth: no secrets are needed)

@@ -220,6 +220,7 @@ def cmd_frames(a) -> int:
     jobs = [{"id": str(n), "url": tmpl.format(n), "source_page": gallery,
              "referer": MS_BASE + "/"} for n in nums]
     out = Path(a.out).resolve()
+    profile = lib.load_profile(a.profile)
     previous = lib.archive_run(out)
     results = lib.download_jobs(jobs, out / "candidates", previous=previous,
                                 workers=a.workers,
@@ -232,7 +233,7 @@ def cmd_frames(a) -> int:
         for p in lib.contact_sheet(items, out, per=a.per, cols=a.cols):
             print(f"[sheet] {p}")
     lib.write_manifest(out / "manifest.json", {
-        "generated_at": lib.now_iso(), "source_page": gallery,
+        "generated_at": lib.now_iso(), "source_page": gallery, "profile": profile.get("name"),
         "items": results, "sheets": [], "dead_ends": []})
     return 0 if ok else 1
 
@@ -301,6 +302,18 @@ def cmd_subtitle(a) -> int:
     return 0
 
 
+def cmd_review(a) -> int:
+    work = Path(a.work)
+    if not work.is_dir():
+        raise ValueError("Missing workspace")
+    if a.stage != "reset" and not a.picks:
+        raise ValueError("--picks is required")
+    picks = json.loads(Path(a.picks).read_text(encoding="utf-8")) if a.picks else {}
+    lib.review(work, picks, a.stage, a.reply)
+    print(f"[review] {a.stage} recorded")
+    return 0
+
+
 def cmd_deliver(a) -> int:
     profile = lib.load_profile(a.profile)
     work = Path(a.work)
@@ -318,7 +331,7 @@ def cmd_deliver(a) -> int:
     for warning in result["warnings"]:
         print(f"[warn] {warning}", file=sys.stderr)
     if profile["rules"].get("human_picks"):
-        print("human_picks is on: do not auto-finalize. Wait for the human's number.")
+        print("Editor confirmation verified before delivery.")
     return 0
 
 
@@ -408,6 +421,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("frames", help="frame-by-frame gallery thumbnails + sheet")
     p.add_argument("slug")
     p.add_argument("page", type=int)
+    p.add_argument("--profile", default=None)
     p.add_argument("--out", default="out")
     p.add_argument("--workers", type=int, default=10)
     p.add_argument("--timeout", type=float, default=20)
@@ -441,6 +455,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--font", default=None, help="path to a TTF/TTC font (CJK)")
     p.add_argument("--note", default=None)
     p.set_defaults(func=cmd_subtitle)
+
+    p = sub.add_parser("review", help="record an editor decision from chat")
+    p.add_argument("work")
+    p.add_argument("stage", choices=["select", "edits", "reset"])
+    p.add_argument("--picks")
+    p.add_argument("--reply", default="")
+    p.set_defaults(func=cmd_review)
 
     p = sub.add_parser("deliver", help="copy picks + provenance; never delete candidates")
     p.add_argument("work")

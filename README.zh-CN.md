@@ -86,6 +86,10 @@ python scripts/still.py quote "I see you" --title Avatar
 
 ```bash
 python scripts/still.py rules --profile profiles/editorial-wechat.json
+# 用户明确选图后，记录实际回复。仅在有改图时，展示改图并等用户再次确认。
+python scripts/still.py review ./work select --picks picks.json --reply "$SELECTION_REPLY"
+# Edited picks only, after preview approval:
+python scripts/still.py review ./work edits --picks picks.json --reply "$EDIT_REPLY"
 python scripts/still.py deliver ./work --picks picks.json \
   --profile profiles/editorial-wechat.json --out ./delivery
 ```

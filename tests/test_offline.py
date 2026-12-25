@@ -124,6 +124,30 @@ def main() -> int:
         # 7. Opt-in profile: dual folder, zero deletion, cover comparison.
         # Deliberately use a RELATIVE profile path from another cwd to exercise
         # the repo-root fallback in load_profile().
+        editorial = ("--profile", "profiles/editorial-wechat.json")
+        def blocked(path, error):
+            target = tmp / "blocked"
+            result = run("deliver", work, "--picks", path, *editorial, "--out", target, expect=1)
+            check(error in result.stderr and not target.exists(), "blocked before writing: " + error)
+
+        blocked(picks, "Selection confirmation")
+        one = tmp / "one.json"
+        one.write_text(json.dumps({"picks": [{"id": "p1_07", "as": "cover.jpg"}]}), encoding="utf-8")
+        run("review", work, "select", "--picks", one, "--reply", "   ", expect=1)
+        blocked(one, "Selection confirmation")
+        run("review", work, "select", "--picks", one, "--reply", "07 cover")
+        run("deliver", work, "--picks", one, *editorial, "--out", tmp / "one")
+        check((tmp / "one/selected/cover.jpg").is_file(), "original needs only selection")
+        blocked(picks, "Selection confirmation")
+        run("review", work, "reset")
+        blocked(one, "Selection confirmation")
+        run("review", work, "select", "--picks", picks, "--reply", "02 crop and 07 original")
+        blocked(picks, "edit confirmation")
+        run("review", work, "edits", "--picks", picks, "--reply", "approve preview")
+        run("crop", candidates / "p1_02.jpg", "--bottom", "90", "-o", clean)
+        blocked(picks, "edit confirmation")
+        run("crop", candidates / "p1_02.jpg", "--bottom", "100", "-o", clean)
+        run("review", work, "edits", "--picks", picks, "--reply", "approve final preview")
         ed_out = run("deliver", work, "--picks", picks,
                      "--profile", "profiles/editorial-wechat.json",
                      "--out", delivery_ed, cwd=tmp).stdout
@@ -134,7 +158,8 @@ def main() -> int:
         m2 = json.loads((delivery_ed / "manifest.json").read_text(encoding="utf-8"))
         check(m2["layout"] == "dual-folder" and m2["all_candidates_count"] == 12,
               "dual-folder layout recorded with a count")
-        check("human_picks is on" in ed_out, "human-in-the-loop rule is enforced in output")
+        check("confirmation verified" in ed_out, "approval verified before delivery")
+        check("approve final preview" not in json.dumps(m2), "private reply excluded from delivery")
         check(len(sorted(candidates.glob("*.jpg"))) == 12,
               "no source candidate was deleted by any command")
 
@@ -237,6 +262,15 @@ def main() -> int:
         check(current.read_bytes() == blue.read_bytes(), "missing manifest forces fresh download")
         failed = grab_one(red, expect=1)
         check(not failed["ok"] and not current.exists(), "failed fetch leaves no stale candidate")
+
+        batch = tmp / "editorial-batch"
+        run("grab", "--out", batch, "--page", page.as_uri(), *editorial)
+        run("review", batch, "select", "--picks", one, "--reply", "07")
+        bypass = run("deliver", batch, "--picks", one, "--out", tmp / "bypass", expect=1)
+        check("editorial-wechat" in bypass.stderr, "editorial batch cannot default to auto")
+        run("grab", "--out", batch, "--page", page.as_uri(), *editorial)
+        check(not (batch / "review.json").exists()
+              and any(batch.glob("previous-*/candidates/p1_07.jpg")), "new batch keeps originals, resets review")
 
         # 8. Hard rules cannot be switched off by a custom profile.
         bad = tmp / "bad-profile.json"

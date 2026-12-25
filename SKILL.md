@@ -130,6 +130,10 @@ candidates, pick one, deliver with provenance. Everything else is opt-in.
 
 ```bash
 python scripts/still.py rules --profile profiles/editorial-wechat.json
+# Only after an explicit selection. For edits, show results and wait for a second reply.
+python scripts/still.py review ./work select --picks picks.json --reply "$SELECTION_REPLY"
+# Edited picks only, after preview approval:
+python scripts/still.py review ./work edits --picks picks.json --reply "$EDIT_REPLY"
 python scripts/still.py deliver ./work --picks picks.json \
   --profile profiles/editorial-wechat.json --out ./delivery
 ```
@@ -138,6 +142,17 @@ python scripts/still.py deliver ./work --picks picks.json \
 human selection (never auto-finalize), **dual-folder delivery with zero candidate
 deletion**, mandatory fact-check, mandatory subtitle/source annotation, and a
 2.35:1 cover-crop preview. See `profiles/README.md` for the full schema.
+
+For editorial work, pass the editorial profile to grab/frames and deliver.
+Show numbered previews with brief reasons, then STOP. Interpret the user's chat
+reply as IDs and placements. Clarify ambiguous replies. For more options or a
+changed brief, run `review ./work reset`, retain previous batches, and show more
+candidates or the full set. Never treat a request for more as approval.
+After selection prepare picks.json (including planned edited_file names), record
+only the actual decision and run edits if requested. Originals need no second
+prompt. Show all changed files and STOP again until approved. Never invent
+either reply. Reconfirm changed choices and changed previews. The local record
+checks file consistency; the agent is responsible for faithful chat transcription.
 
 ## 6. Reference index (progressive disclosure)
 
