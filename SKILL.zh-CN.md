@@ -1,0 +1,121 @@
+# 影视剧照检索助手 · Skill 中文对照版
+
+[English · 正式技能入口](SKILL.md) · [中文使用说明](README.zh-CN.md)
+
+这份中文对照版供人阅读。Agent 只需加载 [SKILL.md](SKILL.md)。想先了解选图体验，可以直接读第 1、5、7 节。
+
+**技能如何触发**　正式入口顶部的 `name` 是 `movie-still-finder`。`description` 面向“剧照、电视剧剧照、剧集截图、电影截图、影视截图、影片帧、文章配图、封面”等中英文请求，也包括核实某句对白。宿主根据描述判断是否调用，用户也可以直接指定入口。默认脚本需要 Python 3.9+ 和 Pillow，无需登录或密钥。梗图属于可选功能。
+
+**入口中的其他信息**　显示名为 Movie Still Finder，版本 1.1.0，作者 Fitzfeichi，代码许可 MIT。类别为媒体，标签涵盖电影帧、图像搜索、文章配图、封面和 Agent 工具。默认配置为 `profiles/minimal.json`。
+
+## 1. 谁负责哪一步
+
+> “我想找一张两个人吵完架后，坐在一起却不说话的电影画面。”
+
+Agent 把“沉默”转成看得见的线索，例如两个人各自望向一边。它核对剧情、找到图库或影评网页，再让脚本批量取图、编号、拼成预览。视觉模型或人查看候选。公众号模式下，由创作者选定最终画面。
+
+```text
+提出需求 → 核实线索 → 选择来源 → 批量取图 → 编号预览
+         → 看图筛选 → 获取高清原图 → 按需裁剪或加字幕
+         → 复查成品 → 交付图片和来源清单
+```
+
+- **必须看图。** 文件名只能定位候选，无法说明画面是否贴合文章。
+- **先核实再找图。** 具体的台词、场景或集数都要核对。有些流传很广的说法只是影评概括，见[事实核查](references/fact-check.zh-CN.md)。
+
+## 2. 快速上手（默认通用模式）
+
+从项目根目录执行。下面是历史测试用的图库地址，源站可用性会变化。先用 `probe` 探测，再试一张实际图片。`--image-referer` 通常使用站点根地址。
+
+```bash
+python -m pip install -r requirements.txt
+python scripts/still.py probe
+python scripts/still.py grab --out ./work --page "https://movie-screencaps.com/avatar-2009/page/114" --image-referer "https://movie-screencaps.com/" --limit 40
+```
+
+在 `work/candidates/` 找候选，在 `work/manifest.json` 看来源，打开 `work/contact_1.jpg` 等编号预览。需要重新拼图时执行 `python scripts/still.py sheet ./work/candidates --out ./work`。
+
+参考[选图模板](examples/sample-picks.json)准备 `picks.json`，把示例编号和片名换成实际值。假设选中 `p1_02`，需要裁去底部 100 像素的字幕。先执行第一行，打开成品检查，再执行第二行。
+
+```bash
+python scripts/still.py crop ./work/candidates/p1_02.jpg --bottom 100 --for-subtitle-removal -o ./work/clean.jpg
+python scripts/still.py deliver ./work --picks picks.json --profile profiles/minimal.json --out ./delivery
+```
+
+交付处理版时，把 `edited_file` 写成相对于工作目录的路径，例如 `clean.jpg`。保留同目录的 `clean.jpg.edit.json`。交付原图时省略 `edited_file`。
+
+如果需求里有台词，先用 `quote` 查可能的影片和时间点，单位为毫秒。仍需核对说话人和具体场景。
+
+```bash
+python scripts/still.py quote "I see you" --title Avatar
+```
+
+离线测试见[快速上手（英文）](examples/quickstart.md)第 D 节。命令列表可用 `python scripts/still.py --help` 查看。
+
+## 3. 根据需求选择来源
+
+| 需求 | 首选 | 备选 |
+|---|---|---|
+| 电视剧某一集 | 核实剧名、季数和集数，优先查找带配图的分集介绍或剧评，用 `grab` 获取候选 | 找不到指定画面时说明情况，先征得同意再换相近镜头 |
+| 场景或感觉 | 带图注的文章、FilmGrab 精选剧照库，使用 `grab` | 逐帧图库配合人工或视觉模型筛选 |
+| 某个角色说出一句台词的画面 | `quote` 查时间点，核实后到图库找画面。需要合成时明确标注 | 影评中自带原字幕的截图 |
+| 宽幅、无字幕的封面 | 精选剧照库 | 观察原图后用 `crop` 试裁底部 95–100 像素 |
+| 有本地视频 | [本地语义检索](references/optional-adapters.zh-CN.md) | — |
+| 梗图 | [梗图附录](references/meme-optional.zh-CN.md) | — |
+
+## 4. 每个 Agent 都需要遵守的规则
+
+1. 不索取密钥，不代登录，不绕过付费或反自动化限制。站点返回 403 时记录情况并换源。
+2. 从实际网页获取地址。网页能打开，图片仍可能下载失败。图片请求只校正一次 `Referer`，仍然被拒就换源。
+3. `grab` 自动记录来源页、图片直链和尺寸。Agent 补全核实后的片名、年份，交付前检查 `manifest.json` 和处理记录。
+4. 添加字幕后在图注中写明“后期合成字幕”。裁去原字幕和添加新字幕分别记录。
+5. 打开成品确认内容和尺寸。默认交付宽度至少 1000 像素，低于要求会有警告，需要说明。
+6. 按选定的配置执行人工选图、资料核实、双文件夹交付和封面试裁。
+
+## 5. 两种模式与人工确认
+
+默认配置 `profiles/minimal.json` 允许 Agent 在看图后自动选片。公众号配置 `profiles/editorial-wechat.json` 要求由人选图，核实场景和来源，标注字幕处理情况，交付精选、全量候选和 2.35:1 封面试裁对比图。参数见[配置说明（英文）](profiles/README.md)。
+
+1. **展示候选，等用户选择。** 用 `grab` 或 `frames` 获取候选以及用 `deliver` 交付时，都加上 `--profile profiles/editorial-wechat.json`。展示编号和简短推荐理由。用户说“第 2 张做封面”，就对照实际预览确认编号。用途或编号有歧义时再问。
+2. **需要更多候选时，保留上一批。** 用户说“换一批”或改变要求时，执行 `python scripts/still.py review ./work reset` 重置确认。展示新一批或全部候选，继续等用户选择。
+3. **记录选图。** 用户明确选择后，Agent 把编号、用途和计划使用的改图路径 `edited_file` 写入 `picks.json`，再记录真实回复。只用原图时，确认一次即可。
+4. **处理过的图片再确认一次。** 裁剪、加字幕等处理完成后，先把成品展示给用户。等用户认可，再记录第二次回复。改选需要重新确认选图，改图内容变化需要重新确认预览。
+
+下面的 Bash 命令供 Agent 参考。用户直接在聊天里选图即可。`$SELECTION_REPLY` 和 `$EDIT_REPLY` 分别代表实际选图回复和改图确认回复。Agent 必须如实转录，程序负责核对批次、选择和文件是否一致。含回复的 `review.json` 只保存在本地。
+
+```bash
+python scripts/still.py rules --profile profiles/editorial-wechat.json
+python scripts/still.py review ./work select --picks picks.json --reply "$SELECTION_REPLY"
+# 只有改图才执行下一行，须先展示成品并得到明确认可
+python scripts/still.py review ./work edits --picks picks.json --reply "$EDIT_REPLY"
+python scripts/still.py deliver ./work --picks picks.json --profile profiles/editorial-wechat.json --out ./delivery
+```
+
+## 6. 按需查阅八份参考手册
+
+| 手册 | 什么时候读 |
+|---|---|
+| [完整流程与验收](references/workflow.zh-CN.md) | 从需求到最终交付的 12 步 |
+| [图片及台词来源](references/sources.zh-CN.md) | 挑选图库、核对请求参数、换源 |
+| [常见问题排查](references/pitfalls.zh-CN.md) | 按编号查找访问失败、图片偏题等问题 |
+| [图片处理](references/image-ops.zh-CN.md) | 编号预览、裁剪、字幕、字体和封面试裁 |
+| [事实核查](references/fact-check.zh-CN.md) | 核实剧情、原话、说话人及图片性质 |
+| [交付与来源](references/delivery.zh-CN.md) | 选图清单、人工确认、来源记录和使用许可 |
+| [梗图](references/meme-optional.zh-CN.md) | 从文章的情绪或笑点寻找梗图 |
+| [可选扩展工具](references/optional-adapters.zh-CN.md) | 本地视频检索及需要授权的服务 |
+
+## 7. 交付前自查
+
+- [ ] 已核实指定的台词或场景。
+- [ ] 人或视觉模型已看过编号预览。
+- [ ] 最终文件能打开，画面符合文章需求。
+- [ ] 来源页、图片直链、片名和年份已记入清单。
+- [ ] 已说明字幕裁剪和后期合成情况。
+- [ ] 图片宽度达到 1000 像素，或已说明例外。
+- [ ] 已记录失效来源和替代办法。
+- [ ] 需要人工选择和改图确认时，已有对应记录。
+- [ ] 保留了候选及中间文件。
+
+## 8. 使用范围
+
+这个技能负责找图和准备文件。它不会发布文章、修改原稿或替创作者敲定封面。图片使用许可需另行核对，见[交付手册](references/delivery.zh-CN.md)。

@@ -1,5 +1,7 @@
 # Fact-check before you search
 
+[Simplified Chinese](fact-check.zh-CN.md) · [Skill](../SKILL.md) · [Overview](../README.md)
+
 The single most expensive mistake in this workflow is looking for a frame that
 does not exist. Secondary summaries of films are often wrong in a very specific
 way: they compress a scene into a memorable line that was never spoken on screen.

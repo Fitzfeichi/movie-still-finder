@@ -1,5 +1,7 @@
 # End-to-end workflow
 
+[Simplified Chinese](workflow.zh-CN.md) · [Skill](../SKILL.md) · [Overview](../README.md)
+
 Self-contained SOP. An agent that reads only this file and `SKILL.md` can run a
 complete job. Other reference files add detail on demand.
 
@@ -24,12 +26,11 @@ Do not assume — a wrong assumption here invalidates all later work.
 episode/scene, original wording and speaker with 2-3 independent searches.
 Widely repeated summaries are frequently wrong. See `fact-check.md`.
 
-**3. Probe reachability.** `still.py probe` checks the hosts in
-`sources.md` with a short timeout. Record every non-200 result with a date.
+**3. Probe reachability.** `still.py probe` checks a configured subset of hosts with a short timeout. Record every non-200 result with a date.
 A 403 is a decision to switch source, not a debugging challenge.
 
 **4. Create a workspace.** `grab --out ./work` creates `candidates/`, keeps the
-raw HTML, and writes `manifest.json`. Keep intermediates; do not tidy up.
+raw HTML, and writes `manifest.json`. Reuse of this directory archives prior candidates, HTML, sheets, manifest and review in `previous-*`. Keep intermediate files and use distinct names for edits. For editorial work pass `--profile profiles/editorial-wechat.json` to `grab` or `frames` and `deliver`.
 
 **5. Search by meaning, not literal nouns.** Translate the paragraph's emotional
 relationship into something a camera can show. Use several short queries in
@@ -48,8 +49,9 @@ away subtitles in the preview). `still.py grab` and `still.py sheet` do this.
 
 **8. VISUAL PICK — cannot be skipped.** Show the sheet to a vision-capable model
 or the human and ask which number matches the scene. Resolve "first row, second
-column" against the actual sheet layout, never against filesystem order. Pure
-text guessing from filenames fails.
+column" against the actual sheet layout, never against filesystem order. In editorial mode, show reasons and wait for the user's selection.
+Prepare picks with planned edit names. Use `review ./work select` with the actual reply.
+For new options reset approval with `review ./work reset` and keep the old batch.
 
 **9. Get the high-resolution original.** Find the full-size URL template in the
 gallery page and substitute the frame number. Mind the `Referer` and CDN size
@@ -62,6 +64,9 @@ done.
 
 **11. Visual re-check of the single file.** People, orientation, residual text,
 over-cropping, width >= 1000 px, file opens correctly.
+
+If using the editorial profile, show changed files and wait for explicit approval
+before `review ./work edits`. Originals need only the selection. See [delivery](delivery.md).
 
 **12. Deliver + provenance + log.** `still.py deliver` writes selected images,
 a manifest with source page / direct URL / film / processing steps, and — when
@@ -79,6 +84,7 @@ next run starts smarter. See `delivery.md`.
 - [ ] Width >= 1000 px (or the deviation stated), file opens
 - [ ] If several images: avoid two from the same film unless accepted
 - [ ] Dead hosts, workarounds and unresolved items recorded
+- [ ] Editorial selection and any changed previews confirmed where required
 - [ ] No candidate deleted; intermediates retained
 
 ## Time-savers that are actually true

@@ -1,5 +1,7 @@
 # Optional adapters (not dependencies)
 
+[Simplified Chinese](optional-adapters.zh-CN.md) · [Skill](../SKILL.md) · [Overview](../README.md)
+
 The default pipeline needs nothing but Python and Pillow. This file describes
 stronger tools you **may** add locally. Adding one is your decision; nothing in
 `SKILL.md`, the CLI or CI requires any of them.

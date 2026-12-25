@@ -1,5 +1,7 @@
 # Delivery, provenance and copyright
 
+[Simplified Chinese](delivery.zh-CN.md) · [Skill](../SKILL.md) · [Overview](../README.md)
+
 ## Two layouts
 
 **Default (`minimal.json`)** — `single-folder`:
@@ -15,7 +17,7 @@ delivery/
 ```
 delivery/
   selected/         the picked images (may be renamed, cropped, sampled)
-  all-candidates/   EVERY other downloaded image, untouched, grouped by source
+  all-candidates/   EVERY candidate including selected originals, untouched, grouped by source
   cover_compare.jpg 2.35:1 crop comparison of the picks
   manifest.json
 ```
@@ -46,16 +48,14 @@ Rules:
       "as": "01_cover.jpg",
       "film": "Film Title (year)",
       "note": "why this frame",
-      "edited_file": "clean.jpg",
-      "anchor": 0.22
+      "edited_file": "clean.jpg"
     }
   ]
 }
 ```
 
 `id` must match a candidate id in the numbered contact sheet and in
-`work/manifest.json`. `as` is the delivered filename. `anchor` optionally
-overrides the profile's crop anchor for cover comparison.
+`work/manifest.json`. `as` is the delivered filename. The cover preview uses the profile anchor for all picks.
 
 For an original, omit `edited_file` and leave `processed` unset or "none".
 For an edit, set `edited_file` relative to the work directory. Keep the adjacent
@@ -67,6 +67,17 @@ The subtitle_composited flag reports whether this edit history includes a
 subtitle command. It does not detect existing text in an original image.
 Use crop --for-subtitle-removal to record the purpose of a crop, then inspect
 the result visually. When replacing subtitles, both steps remain in processed.
+
+## Editorial approval
+
+Pass `--profile profiles/editorial-wechat.json` to `grab` or `frames` and to `deliver`.
+After the user selects numbered candidates, prepare the pick list and record the reply with
+`review ./work select`. For edits, show the actual files and wait for approval before
+`review ./work edits`. Both commands need `--picks` and `--reply`.
+Use `review ./work reset` to clear approval, keeping the candidates.
+The local `review.json` contains replies. Keep it private. A changed batch, pick list or
+original needs a new selection. A changed edit needs new preview approval.
+See [the skill guide](../SKILL.md) for command order.
 
 ## manifest.json schema
 
@@ -89,6 +100,7 @@ the result visually. When replacing subtitles, both steps remain in processed.
       "film": "Film Title (year)",
       "width": 1329,
       "height": 720,
+      "edited_file": "clean.jpg",
       "processed": ["cropped 100px bottom"],
       "subtitle_composited": false,
       "note": "..."
@@ -100,7 +112,7 @@ the result visually. When replacing subtitles, both steps remain in processed.
 }
 ```
 
-An image without `source_page` + `source_image` is **not** a deliverable. If a
+Check the actual values before handing over files. An image without `source_page` + `source_image` is **not** a deliverable. If a
 page did not expose a licence field, record the licence as `unknown` rather than
 implying permission.
 
@@ -134,7 +146,7 @@ published. This skill never publishes and never edits the manuscript.
 - A composited subtitle is a derivative work: label it so readers are not
   misled into thinking the line appears in the original frame.
 - Before public release, obtain permission or switch to official/press
-  materials. Mark unreverified licences as `unknown`.
+  materials. Mark unverified licences as `unknown`.
 - Hosts that block automated access are recorded and skipped. Do not bypass
   access controls, and do not represent a bypassed source as usable.
 

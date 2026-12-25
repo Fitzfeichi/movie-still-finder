@@ -1,5 +1,7 @@
 # Optional: memes / 梗图 instead of a still
 
+[Simplified Chinese](meme-optional.zh-CN.md) · [Skill](../SKILL.md) · [Overview](../README.md)
+
 This skill is **stills-first**. Use this appendix only when the user explicitly
 wants a meme, or when a paragraph needs a joke rather than a cinematic frame.
 It is deliberately kept out of the main pipeline: meme sources change faster,

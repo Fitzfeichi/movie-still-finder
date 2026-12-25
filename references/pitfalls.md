@@ -1,5 +1,7 @@
 # Accumulated failure modes
 
+[Simplified Chinese](pitfalls.zh-CN.md) · [Skill](../SKILL.md) · [Overview](../README.md)
+
 Every entry below was observed in a real run (field rounds 1-4, 2026-11-05/06).
 Read this before debugging. The fastest fix is usually "switch source", not
 "make this host work".
@@ -11,7 +13,7 @@ Read this before debugging. The fastest fix is usually "switch source", not
 | A1 | `shotdeck.com` 403 | Paid, no public API | Switch. Its multimodal search is a commercial product |
 | A2 | `getyarn.io` 403 | Cloudflare | Switch |
 | A3 | PlayPhrase.me public API 403, `check-bot.min.js` | Deliberate anti-bot | Web UI only; do not write an API client |
-| A4 | 33台词 API needs `X-Token` + `X-Signature` | Signature = sorted params -> `k=v,` join -> hash, plus login | Not worth reverse-engineering; use the public subtitle-seek endpoint |
+| A4 | 33台词 API needs `X-Token` + `X-Signature` | Signed requests and login required | Switch to the public subtitle-seek endpoint |
 | A5 | Criterion / TMDB / festival sites 403 | Access control | Switch; do not use an equivalent workaround |
 | A6 | GitHub API 200 then 403 | Unauthenticated limits: search 10/min, repos 60/hour | Use `raw.githubusercontent.com` for READMEs; do not retry |
 | A7 | `hdpian.com` `CERTIFICATE_VERIFY_FAILED` | Incomplete certificate chain | Treat as unreliable; prefer a different host |
@@ -40,7 +42,7 @@ Read this before debugging. The fastest fix is usually "switch source", not
 | C4 | Anime line lookup returns only quote cards, fan art, logos, text infographics | No original frames indexed | Go to an editorial article covering that episode |
 | C5 | English long query returns pandas | Semantic drift | Short queries with an explicit film title only |
 | C6 | Baidu `acjson` works once, then every query returns 0 | Rate limiting / stricter validation | Switch source; do not burn time on cookie handling |
-| C7 | Bing returns HTTP `000` in some environments | Host unreachable | `probe` detects it. Drop it for that run |
+| C7 | Bing returns HTTP `000` in some environments | Host unreachable | Use `probe --host` with the URL. Drop it for that run |
 | C8 | 81 URLs / 70 downloaded images, all premiere photos and actor portraits | Search matched the film, not the scene | Visual re-check is mandatory; a high hit count is not a match |
 | C9 | 10 URLs from a frame gallery, 9 downloaded, but 8 are title-logo frames, emoji and site mastheads | Naive URL extraction picks up decorative assets before the actual frames | Keep the dimension filter, then **look at the contact sheet**. A "9/10 valid" result can still contain zero usable stills |
 

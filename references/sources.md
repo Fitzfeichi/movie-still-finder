@@ -1,5 +1,7 @@
 # Data sources
 
+[Simplified Chinese](sources.zh-CN.md) · [Skill](../SKILL.md) · [Overview](../README.md)
+
 Verified in a four-round field run on 2026-11-05/06 from a Windows host.
 **Availability drifts.** Always run `still.py probe` first and record what your
 environment actually sees. A date-stamped observation beats a stale table.
@@ -83,4 +85,4 @@ site:film-grab.com "<Film>"
 ```
 
 Prefer 画面 / 剧照 / 观影截图 / 場面 / キャプチャ over 截图 in Chinese image
-search. Short phrases beat full sentences; abstract concepts beat nobody.
+search. Use short phrases and concrete scenes instead of abstract terms.

@@ -1,8 +1,9 @@
 # Image operations
 
+[Simplified Chinese](image-ops.zh-CN.md) · [Skill](../SKILL.md) · [Overview](../README.md)
+
 All operations live in `scripts/still_lib.py` and are exposed through
-`scripts/still.py`. Only Pillow is required. Nothing is deleted; outputs are
-always new files.
+`scripts/still.py`. Only Pillow is required. Nothing is deleted; choose fresh output names to retain earlier versions.
 
 ## Principles
 
@@ -36,7 +37,7 @@ model to infer content from `p1_07.jpg`.
 python scripts/still.py crop in.jpg --bottom 100 --for-subtitle-removal -o clean.jpg
 ```
 
-- 95-100 px from the bottom removes the subtitle strip **and** the usual
+- In past examples, cropping 95-100 px from the bottom removed the subtitle strip **and** the usual
   bottom-right platform watermark in one reversible step.
 - Use ~58 px when you only need to clear the original subtitle before
   compositing a new one.
@@ -50,7 +51,7 @@ python scripts/still.py subtitle frame.jpg "I see you" -o out.png \
   --note "subtitle composited, not native"
 ```
 
-- White bold text, ~`0.028 * width` px, 3 px black outline.
+- White text, `max(24, int(width * 0.028))` px, black outline scaled to font size.
 - Bottom **gradient** darkening (alpha 0 -> 105), never a solid black band:
   a solid band covers chins and foreheads.
 - Optional two-line form for bilingual captions: main line larger, second line
@@ -72,8 +73,7 @@ ratio: 2.35, anchor: 0.42, output_width: 900
 
 `anchor` is the vertical crop position (0 = keep the top, 1 = keep the bottom).
 0.42 keeps heads in frame for wide material. Near-square source images need a
-smaller anchor (~0.22) to preserve sky/headroom. Each pick can override the
-anchor in the picks manifest.
+smaller anchor (~0.22) to preserve sky/headroom. All picks use the same profile anchor.
 
 The comparison sheet is for choosing, not for delivering: pick the crop you
 like, then produce the final file from the original.
@@ -81,8 +81,8 @@ like, then produce the final file from the original.
 ## Provenance fields
 
 `manifest.json` records, per image: candidate id, source page, direct image URL,
-download timestamp, pixel dimensions, film/year (when known), processing steps,
-and whether any subtitle was composited. See `delivery.md`.
+pixel dimensions, film/year (when supplied), processing steps,
+and whether any subtitle was composited. The manifest also has a generation time. See `delivery.md`.
 
 ## Font discovery
 
@@ -93,6 +93,5 @@ and whether any subtitle was composited. See `delivery.md`.
 | Linux | `/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf`, `.../noto/NotoSansCJK-Regular.ttc` |
 
 `still_lib.load_font()` tries a list of candidates plus `PIL`'s bundled DejaVu,
-then falls back to `ImageFont.load_default()`. A missing font is a warning,
-never a crash — but CJK glyphs may render as boxes, so pass `--font` when
+then falls back to `ImageFont.load_default()`. Missing CJK glyphs may render as boxes, so pass `--font` when
 compositing Chinese subtitles.
