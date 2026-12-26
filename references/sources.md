@@ -19,9 +19,10 @@ Find alternate pages for the same work. Run
 `grab --out ./work --page URL --fallback ALT` (repeatable). Only when no primary
 image decodes at the required size does a single backup round run, with its own
 candidate limit. Visually unrelated results require the agent to switch sources.
-For known Sina resize paths, try the original first and fall back to the displayed
-image. Check decoded dimensions. The manifest records the displayed link in
-`page_image_url` and the actual download in `url`. Agents supply shortlist tags
+For known Sina resize paths and explicit gallery pairs, screen small images
+first. The manifest separates `preview_url`, `original_url` and current `url`.
+Run `shortlist` before approval and verify the full image. If the original
+fails, try another source or candidate. Agents supply shortlist tags
 after viewing. Chinese labels fall back to English without a supported font.
 
 Use `probe --only --host URL` for a specific page, then `grab --out ./sample

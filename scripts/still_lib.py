@@ -184,6 +184,57 @@ def extract_image_urls(text: str, base: str) -> list[str]:
     return links
 
 
+def extract_preview_map(text: str, base: str) -> dict[str, str]:
+    """Use explicit FilmGrab HTML pairs only; never guess a thumbnail path."""
+    host = urllib.parse.urlsplit(base).hostname or ""
+    if host not in ("film-grab.com", "www.film-grab.com"):
+        return {}
+
+    class Pairs(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.anchor = None
+            self.pairs = {}
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag == "a":
+                self.anchor = attrs.get("href")
+            if tag != "img":
+                return
+            src = attrs.get("data-src") or attrs.get("src")
+            variants = []
+            for entry in attrs.get("srcset", "").split(","):
+                bits = entry.strip().rsplit(None, 1)
+                if len(bits) == 2 and re.fullmatch(r"\d+w", bits[1]):
+                    variants.append((int(bits[1][:-1]), bits[0]))
+            original = self.anchor
+            preview = src if src and "/thumb/" in src else None
+            if variants:
+                variants.sort()
+                original = original or variants[-1][1]
+                usable = [entry for entry in variants[:-1] if entry[0] >= 240]
+                preview = usable[0][1] if usable else preview
+            if not original or not preview:
+                return
+            original = urllib.parse.urljoin(base, original).replace(" ", "%20")
+            preview = urllib.parse.urljoin(base, preview).replace(" ", "%20")
+            if (original != preview and all(
+                    urllib.parse.urlsplit(url).scheme in ("http", "https") and
+                    urllib.parse.urlsplit(url).path.lower().endswith(IMAGE_SUFFIXES)
+                    for url in (original, preview))):
+                self.pairs[original] = preview
+
+        def handle_endtag(self, tag):
+            if tag == "a":
+                self.anchor = None
+
+    parser = Pairs()
+    parser.feed(text)
+    parser.close()
+    return parser.pairs
+
+
 def validate_image(data: bytes, min_width: int = 400,
                    min_height: int = 250) -> tuple[Image.Image, tuple[int, int]] | None:
     """Validate entirely in memory. Only valid bytes are ever written to disk."""
@@ -204,7 +255,7 @@ def validate_image(data: bytes, min_width: int = 400,
 def archive_run(work: Path) -> Path | None:
     """Keep previous grab/frames outputs together, outside the active candidate set."""
     work.mkdir(parents=True, exist_ok=True)
-    outputs = [p for p in work.iterdir() if p.name in ("manifest.json", "candidates", "review.json")
+    outputs = [p for p in work.iterdir() if p.name in ("manifest.json", "candidates", "review.json", "gallery.html")
                or re.fullmatch(r"page_[0-9]+\.html|(?:contact|shortlist)_[0-9]+\.jpg", p.name)]
     if not outputs:
         return None
@@ -240,7 +291,8 @@ def sina_original(url: str) -> str | None:
 def download_jobs(jobs: list[dict], outdir: Path, workers: int = 10,
                   timeout: float = 20, min_width: int = 400,
                   min_height: int = 250,
-                  previous: Path | None = None) -> list[dict]:
+                  previous: Path | None = None,
+                  preview_first: bool = False) -> list[dict]:
     """Concurrent download with in-memory validation. Only verified previous results are reused."""
     index = _cache_index(previous)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -248,6 +300,34 @@ def download_jobs(jobs: list[dict], outdir: Path, workers: int = 10,
     def one(job: dict) -> dict:
         dest = outdir / f"{job['id']}.jpg"
         old = index.get(job["id"], {})
+        if preview_first:
+            original_url = sina_original(job["url"]) or job["url"]
+            preview_url = job.get("preview_url") or (job["url"] if original_url != job["url"] else None)
+            if (previous and old.get("file") == dest.name and old.get("sha256")
+                    and old.get("source_page") == job.get("source_page")
+                    and (old.get("original_url") or old.get("url")) == original_url
+                    and (old.get("resolution") != "preview" or old.get("url") == preview_url)):
+                try:
+                    data = (previous / "candidates" / dest.name).read_bytes()
+                    checked = validate_image(data, 120, 70) if old.get("resolution") == "preview" else validate_image(data, min_width, min_height)
+                    if hashlib.sha256(data).hexdigest() == old["sha256"] and checked:
+                        dest.write_bytes(data)
+                        return {**job, **old}
+                except OSError:
+                    pass
+            if preview_url and preview_url != original_url:
+                try:
+                    data = fetch(preview_url, referer=job.get("referer"), timeout=timeout, retries=0)
+                    checked = validate_image(data, min_width=120, min_height=70)
+                    if checked:
+                        _, (w, h) = checked
+                        dest.write_bytes(data)
+                        return {**job, "ok": True, "url": preview_url, "preview_url": preview_url,
+                                "original_url": original_url, "resolution": "preview",
+                                "file": dest.name, "width": w, "height": h,
+                                "sha256": hashlib.sha256(data).hexdigest()}
+                except FetchError:
+                    pass  # A missing preview falls back to the normal original download.
         original = sina_original(job["url"])
         if original:
             job = {**job, "page_image_url": job["url"]}
@@ -278,11 +358,59 @@ def download_jobs(jobs: list[dict], outdir: Path, workers: int = 10,
             break
         _, (w, h) = checked
         dest.write_bytes(data)
-        return {**job, "ok": True, "file": dest.name, "width": w, "height": h,
-                "sha256": hashlib.sha256(data).hexdigest()}
+        result = {**job, "ok": True, "file": dest.name, "width": w, "height": h,
+                  "sha256": hashlib.sha256(data).hexdigest()}
+        if preview_first and original and job["url"] != original:
+            result.update(resolution="preview", original_url=original)
+        return result
 
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         return list(pool.map(one, jobs))
+
+
+def promote_candidates(work: Path, ids: list[str], timeout: float = 20,
+                       min_width: int = 400, min_height: int = 250) -> dict:
+    """Replace shortlisted previews with validated originals and update their manifest."""
+    work = Path(work)
+    path = work / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    before = json.dumps(manifest, ensure_ascii=False, sort_keys=True)
+    by_id = {str(row["id"]): row for row in manifest["items"]}
+    promoted, failed = [], {}
+    for cid in dict.fromkeys(str(cid) for cid in ids):
+        row = by_id.get(cid)
+        if row is None:
+            failed[cid] = "Unknown candidate"
+            continue
+        if row.get("resolution") != "preview":
+            continue
+        if not row.get("original_url"):
+            failed[cid] = "No verified original URL; try another source"
+            continue
+        try:
+            candidate = (work / "candidates" / str(row.get("file", ""))).resolve()
+            candidates = (work / "candidates").resolve()
+            if (not re.fullmatch(r"[\w-]+", cid) or candidate.parent != candidates
+                    or candidate.name != f"{cid}.jpg" or not candidate.is_file()):
+                raise FetchError("Invalid candidate path")
+            if not row.get("sha256") or _digest(candidate) != row["sha256"]:
+                raise FetchError("Candidate bytes changed; download again before promotion")
+            data = fetch(row["original_url"], referer=row.get("referer"), timeout=timeout, retries=0)
+            checked = validate_image(data, min_width, min_height)
+            if checked is None:
+                raise FetchError("Original is invalid or below minimum size")
+            _, (w, h) = checked
+            candidate.write_bytes(data)
+            row.update(url=row["original_url"], resolution="original", width=w, height=h,
+                       sha256=hashlib.sha256(data).hexdigest())
+            row.pop("promotion_error", None)
+            promoted.append(cid)
+        except FetchError as exc:
+            row["promotion_error"] = str(exc)
+            failed[cid] = str(exc)
+    if json.dumps(manifest, ensure_ascii=False, sort_keys=True) != before:
+        write_manifest(path, manifest)
+    return {"promoted": promoted, "failed": failed}
 
 
 # Per illustration: recommended picks, first-pass page size, default grab URL limit.
@@ -570,6 +698,8 @@ def _review_snapshot(work: Path, picks: dict, include_edits: bool) -> dict:
         row = available.get(cid)
         if not row or not re.fullmatch(r"[\w-]+", cid):
             raise ValueError(f"Unknown candidate: {cid}")
+        if row.get("resolution") == "preview":
+            raise ValueError(f"Candidate {cid} is a preview; fetch its original before approval")
         src = _find_candidate(work / "candidates", cid)
         if not src:
             raise ValueError(f"Missing candidate: {cid}")
@@ -615,15 +745,31 @@ def deliver(work: Path, picks_path: Path, profile: dict, out: Path) -> dict:
     rules = profile["rules"]
     picks_data = json.loads(Path(picks_path).read_text(encoding="utf-8"))
     work_manifest_path = work / "manifest.json"
-    work_manifest = (json.loads(work_manifest_path.read_text(encoding="utf-8"))
-                     if work_manifest_path.is_file() else {"items": [], "sources": []})
+    work_manifest = json.loads(work_manifest_path.read_text(encoding="utf-8"))
+    if not picks_data.get("picks"):
+        raise ValueError("Select at least one candidate")
     needs_review = rules.get("human_picks") or not rules.get("auto_finalize", True)
-    if work_manifest.get("profile") == "editorial-wechat" and not needs_review:
-        raise ValueError("Use the editorial-wechat profile for this workspace")
+    required = work_manifest.get("profile")
+    if required in ("manual", "editorial-wechat") and not needs_review:
+        raise ValueError(f"Use the {required} profile for this workspace")
     if needs_review:
         review(work, picks_data, "check")
     by_id = {item["id"]: item for item in work_manifest.get("items", []) if item.get("ok")}
     cand_dir = work / "candidates"
+
+    def checked_file(cid):
+        row = by_id.get(cid)
+        if not row or not re.fullmatch(r"[\w-]+", cid):
+            raise ValueError(f"Unknown candidate: {cid}")
+        src = _find_candidate(cand_dir, cid)
+        if (not src or src.name != row.get("file") or src.is_symlink()
+                or _digest(src) != row.get("sha256")):
+            raise ValueError(f"Changed candidate: {cid}")
+        return src
+
+    if rules.get("keep_every_candidate"):
+        for cid in by_id:
+            checked_file(cid)
     selected_dir = out / "selected"
     planned = []
     names = set()
@@ -631,9 +777,9 @@ def deliver(work: Path, picks_path: Path, profile: dict, out: Path) -> dict:
     items, chosen_paths, warnings = [], [], []
     for pick in picks_data.get("picks", []):
         cid = str(pick["id"])
-        src = _find_candidate(cand_dir, cid)
-        if src is None:
-            raise ValueError(f"pick {cid!r} not found in {cand_dir}")
+        if by_id.get(cid, {}).get("resolution") == "preview":
+            raise ValueError(f"Candidate {cid} is a preview; fetch its original before delivery")
+        src = checked_file(cid)
         src, processed = _selected_version(work, src, pick)
         name = pick.get("as") or src.name
         if Path(name).name != name or name.casefold() in names:
@@ -641,6 +787,8 @@ def deliver(work: Path, picks_path: Path, profile: dict, out: Path) -> dict:
         names.add(name.casefold())
         planned.append((pick, cid, src, processed, name))
 
+    if out.exists() and any(out.iterdir()):
+        raise ValueError("Choose a new empty delivery folder to preserve earlier files")
     selected_dir.mkdir(parents=True, exist_ok=True)
     for pick, cid, src, processed, name in planned:
         dst = selected_dir / name
@@ -653,6 +801,7 @@ def deliver(work: Path, picks_path: Path, profile: dict, out: Path) -> dict:
         items.append({
             "id": cid,
             "file": f"selected/{name}",
+            "placements": pick.get("placements", []),
             "source_page": src_meta.get("source_page", pick.get("source_page", "unknown")),
             "source_image": src_meta.get("url", pick.get("source_image", "unknown")),
             "film": pick.get("film", "unknown"),
@@ -666,16 +815,21 @@ def deliver(work: Path, picks_path: Path, profile: dict, out: Path) -> dict:
         chosen_paths.append((dst, f"{name} | {pick.get('note', '')}"))
 
     all_count = 0
+    preview_candidates = []
     if rules.get("keep_every_candidate") and cand_dir.is_dir():
         all_dir = out / "all-candidates"
-        for f in sorted(cand_dir.iterdir()):
-            if f.suffix.lower() not in IMAGE_SUFFIXES:
-                continue
+        for cid, entry in sorted(by_id.items()):
+            f = cand_dir / entry["file"]
+            is_preview = by_id.get(f.stem, {}).get("resolution") == "preview"
             m = re.match(r"p(\d+)_", f.name)
-            sub = all_dir / (f"source_{int(m.group(1)):02d}" if m else "other")
+            sub = (out / "previews" if is_preview else all_dir) / (f"source_{int(m.group(1)):02d}" if m else "other")
             sub.mkdir(parents=True, exist_ok=True)
             shutil.copy2(f, sub / f.name)
-            all_count += 1
+            if is_preview:
+                preview_candidates.append({"id": f.stem, "file": (sub / f.name).relative_to(out).as_posix(),
+                                           "resolution": "preview", "original_url": by_id[f.stem].get("original_url")})
+            else:
+                all_count += 1
 
     cfg = rules.get("cover_crop_preview")
     compare = None
@@ -695,6 +849,7 @@ def deliver(work: Path, picks_path: Path, profile: dict, out: Path) -> dict:
         "sources": work_manifest.get("sources", []),
         "items": items,
         "all_candidates_count": all_count,
+        "preview_candidates": preview_candidates,
         "cover_compare": compare.name if compare else None,
         "dead_ends": work_manifest.get("dead_ends", []),
         "warnings": warnings,

@@ -1,5 +1,7 @@
 # Quickstart
 
+Use minimal for visual auto-selection. “Let me pick” or “我自己选” means `--profile profiles/manual.json`. Reserve `--profile profiles/editorial-wechat.json` for explicit editorial delivery with all candidates and a 2.35:1 cover comparison. Choose before searching. Pass the same profile to grab/frames and deliver. Use an empty or new destination. Both human workflows require approval of selections and separate approval of edits.
+
 A complete run, plus the three common variations. All commands work from the
 repository root. Everything writes under the path you pass to `--out`; nothing
 is written into the repository.
@@ -90,7 +92,8 @@ Output:
 ```
 delivery/
   selected/         the picks, renamed as specified in picks.json
-  all-candidates/   EVERY downloaded frame, untouched, grouped by source
+  all-candidates/   originals listed in the manifest, grouped by source
+  previews/         unpromoted previews, when present
   cover_compare.jpg 2.35:1 crop comparison sheet
   manifest.json     provenance + processing steps
 ```

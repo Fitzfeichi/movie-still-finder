@@ -58,7 +58,7 @@ CORE_FILES = [
     "SKILL.md", "README.md", "README.zh-CN.md", "LICENSE", "CONTRIBUTING.md",
     "CHANGELOG.md", "requirements.txt", ".gitignore",
     ".github/workflows/ci.yml",
-    "profiles/README.md", "profiles/minimal.json", "profiles/editorial-wechat.json",
+    "profiles/README.md", "profiles/minimal.json", "profiles/manual.json", "profiles/editorial-wechat.json",
     "examples/quickstart.md", "examples/sample-request.md", "examples/sample-picks.json",
     "references/workflow.md", "references/sources.md", "references/pitfalls.md",
     "references/image-ops.md", "references/fact-check.md", "references/delivery.md",
@@ -66,7 +66,7 @@ CORE_FILES = [
 ]
 
 FULL_MODE_FILES = [
-    "scripts/still.py", "scripts/still_lib.py",
+    "scripts/still.py", "scripts/still_lib.py", "scripts/gallery.py", "scripts/gallery.html",
     "tests/make_fixtures.py", "tests/test_offline.py", "tests/test_portability.py",
 ]
 
@@ -198,6 +198,9 @@ def check_profiles() -> None:
 
 def check_example_images() -> None:
     allowed = {
+        "examples/five-uses-en.png": "45ea04daf9137f92157372985c79d34a026872951b5036e55cec8738b98ecc2a",
+        "examples/gallery-zh.png": "12dfe88be449182c21ab85855d41770450dbeed186c7909303a6fba0ef3056f4",
+        "examples/gallery-en.png": "0aa9799ab5a2e66b2b661722308980acc7ba5047e185fee74379a459b87e8d88",
         "examples/five-uses.png": "6e487941ce950f5e2d67735c122a82b53de65cc1016efa7392c63fd4ccdfc3b1",
         "examples/stills/aquarium.jpg": "838a06336f122415f8ed7799d3b7e2d19e1ef01cc8c8dfc678a00f094db304a3",
         "examples/stills/homecoming.jpg": "c933c5eadd83a58bc4621185c85fbd2a5ca1e42d4b1b3068c725d6b1f17b7b26",

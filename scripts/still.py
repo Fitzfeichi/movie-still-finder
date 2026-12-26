@@ -26,8 +26,9 @@ from PIL import Image, ImageFont
 
 try:
     import still_lib as lib
+    import gallery
 except ImportError:  # allow `python -m scripts.still` from the repo root
-    from scripts import still_lib as lib
+    from scripts import still_lib as lib, gallery
 
 QUOTE_API = "https://zhaotaici.cn/php/api/subtitle_seek_api.php"
 MS_BASE = "https://movie-screencaps.com"
@@ -132,10 +133,18 @@ def cmd_shortlist(a):
         tags[cid] = ("、".join(names[key] for key in sorted(labels)) if font
                      else ", ".join(sorted(labels)))
 
+    if any(cid not in rows or not re.fullmatch(r"[\w-]+", cid) for cid in a.ids):
+        raise ValueError("Unknown candidate in shortlist")
+    a.ids, brief = gallery.rank(a.ids, a.brief, rows)
+    if any(rows[cid].get("resolution") == "preview" for cid in a.ids):
+        report = lib.promote_candidates(work, a.ids, **data.get("minimum", {}))
+        if report["failed"]:
+            raise ValueError(f"Original unavailable; replace these picks: {report['failed']}")
+        data = json.loads((work / "manifest.json").read_text(encoding="utf-8"))
+        rows = {r["id"]: r for r in data["items"] if r.get("ok")}
+
     seen, items = set(), []
     for cid in a.ids:
-        if cid not in rows or not re.fullmatch(r"[\w-]+", cid):
-            raise ValueError(f"Unknown candidate: {cid}")
         row = rows[cid]
         path = work / "candidates" / f"{cid}.jpg"
         if path.name != row["file"] or lib._digest(path) != row.get("sha256"):
@@ -148,6 +157,8 @@ def cmd_shortlist(a):
     sheet = lib.contact_sheet(items, work, prefix="shortlist", cell=(400, 240),
                               cols=2 if len(items) == 4 else min(3, len(items)),
                               label_font=font, label_h=26)[0]
+    page, batch = gallery.render(work, a.ids, rows, brief, tags, a.zh)
+    print(f"[gallery] {page} (batch {batch})")
     print(f"[{mode}] {len(items)}/{target} visual picks -> {sheet}")
     for cid in a.ids:
         row = rows[cid]
@@ -184,7 +195,12 @@ def cmd_grab(a) -> int:
                 if isinstance(data, lib.FetchError):
                     raise data
                 (out / f"page_{i}.html").write_bytes(data)
-                urls = lib.extract_image_urls(data.decode("utf-8", "ignore"), page)
+                html = data.decode("utf-8", "ignore")
+                urls = lib.extract_image_urls(html, page)
+                previews = lib.extract_preview_map(html, page)
+                if previews:
+                    originals = {v: k for k, v in previews.items()}
+                    urls = list(dict.fromkeys([originals.get(u, u) for u in urls] + list(previews)))
                 if not urls:
                     raise lib.FetchError("No candidate image links")
                 urls = urls[:limit]
@@ -194,13 +210,13 @@ def cmd_grab(a) -> int:
                 for j, url in enumerate(urls, 1):
                     jobs.append({"id": f"p{i}_{j:02d}", "url": url,
                                  "source_page": page, "source_index": i,
-                                 "referer": image_referer})
+                                 "preview_url": previews.get(url), "referer": image_referer})
             except lib.FetchError as exc:
                 dead_ends.append({"page": page, "error": str(exc), "action": "skipped / switched source"})
                 print(f"[page {i}] FAIL {page[:90]}: {exc}", file=sys.stderr)
 
         jobs = lib.mix_sources(jobs)[:limit]
-        return lib.download_jobs(jobs, cand, previous=previous, workers=a.workers,
+        return lib.download_jobs(jobs, cand, previous=previous, workers=a.workers, preview_first=True,
                                  timeout=a.timeout, min_width=a.min_width, min_height=a.min_height)
 
     results = collect(a.page, 1)
@@ -223,7 +239,8 @@ def cmd_grab(a) -> int:
         item = {"id": r["id"], "url": r["url"], "source_page": r["source_page"],
                 "source_index": r["source_index"], "ok": r["ok"]}
         item.update({k: r[k] for k in ("file", "width", "height", "sha256", "error",
-                                     "page_image_url", "original_error") if k in r})
+                                     "page_image_url", "original_error", "referer", "resolution",
+                                     "original_url", "preview_url") if r.get(k) is not None})
         items.append(item)
 
     ok = [r for r in results if r["ok"]]
@@ -232,6 +249,7 @@ def cmd_grab(a) -> int:
         "generated_at": lib.now_iso(),
         "profile": profile.get("name"),
         "sources": sources,
+        "minimum": {"min_width": a.min_width, "min_height": a.min_height},
         "items": items,
         **preview,
         "downloaded": len(ok),
@@ -315,18 +333,29 @@ def cmd_frames(a) -> int:
     tmpl = m.group(1) + "-{}.jpg?class=thumbnail"
     jobs = [{"id": str(n), "url": tmpl.format(n), "source_page": gallery,
              "referer": MS_BASE + "/"} for n in nums]
+    # Pair frame numbers only with full URLs actually present on this page.
+    full = {str(int(n)): url for url, n in re.findall(
+        r'(https://i0\.wp\.com/imgs\.screencaps\.us/[^"\s<>]*?-(\d+)\.jpg\?ssl=1)', text)}
+    for job in jobs:
+        if job["id"] in full:
+            job["preview_url"] = job["url"]
+            job["url"] = full[job["id"]]
     out = Path(a.out).resolve()
     profile = lib.load_profile(a.profile)
     previous = lib.archive_run(out)
-    results = lib.download_jobs(jobs, out / "candidates", previous=previous,
+    results = lib.download_jobs(jobs, out / "candidates", previous=previous, preview_first=True,
                                 workers=a.workers,
                                 timeout=a.timeout, min_width=a.min_width,
                                 min_height=a.min_height)
+    for row in results:
+        if row["id"] not in full:
+            row.update(resolution="preview", preview_url=row["url"])
     ok = [r for r in results if r["ok"]]
     print(f"[frames] page {a.page}: {len(nums)} frame numbers, {len(ok)} downloaded")
     preview = _preview(a, results, out)
     lib.write_manifest(out / "manifest.json", {
         "generated_at": lib.now_iso(), "source_page": gallery, "profile": profile.get("name"),
+        "minimum": {"min_width": a.min_width, "min_height": a.min_height},
         "items": results, **preview, "dead_ends": []})
     return 0 if ok else 1
 
@@ -402,6 +431,8 @@ def cmd_review(a) -> int:
     if a.stage != "reset" and not a.picks:
         raise ValueError("--picks is required")
     picks = json.loads(Path(a.picks).read_text(encoding="utf-8")) if a.picks else {}
+    if a.stage == "select" and a.reply:
+        gallery.check_reply(work, a.reply, picks)
     lib.review(work, picks, a.stage, a.reply)
     print(f"[review] {a.stage} recorded")
     return 0
@@ -443,7 +474,7 @@ def cmd_verify(a) -> int:
     print(f"Pillow: {__import__('PIL').__version__}")
     font = lib.load_font(28)
     print(f"font: {getattr(font, 'path', 'built-in') or 'built-in'}")
-    for name in ("minimal", "editorial-wechat"):
+    for name in ("minimal", "manual", "editorial-wechat"):
         profile = lib.load_profile(lib.ROOT / "profiles" / f"{name}.json")
         print(f"profile {name}: ok ({profile['rules']['deliver_layout']})")
     with tempfile.TemporaryDirectory(prefix="movie-still-finder-verify-") as tmp:
@@ -504,7 +535,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--mode", choices=lib.MODES)
     p.add_argument("--tag", action="append",
                    help="visual review: ID=clean or ID=subtitles,logo,promo,collage,uncertain")
-    p.add_argument("--zh", action="store_true", help="Chinese tags when a CJK font is installed")
+    p.add_argument("--zh", action="store_true", help="Chinese gallery and tags (CJK font needed for image labels)")
+    p.add_argument("--brief", help="agent visual notes and ranking JSON")
+    p.add_argument("--no-proxy", action="store_true", help="ignore app proxies during original fetch")
     p.set_defaults(func=cmd_shortlist)
 
     p = sub.add_parser("sheet", help="regenerate numbered contact sheet(s) from a folder")

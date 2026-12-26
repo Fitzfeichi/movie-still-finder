@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Movie Still Finder</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3ee;color:#222c29;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}
+main,header,footer>div{max-width:1260px;margin:auto;padding:0 4vw}
+header{padding-top:32px;padding-bottom:22px}header b{font:700 12px monospace;letter-spacing:2px;color:#166452}
+h1{font:600 clamp(25px,3vw,40px)/1.3 Georgia,"Songti SC",serif;margin:14px 0 8px}
+p{margin:4px 0;overflow-wrap:anywhere}#intro,small,.muted{color:#626d67}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px;padding-bottom:28px}
+article{display:flex;flex-direction:column;background:white;border-radius:14px;overflow:hidden;box-shadow:0 2px 8px #18271e0d}
+article.chosen{outline:3px solid #20715e}button,select,input,textarea{font:inherit;border:1px solid #d5dcd7;border-radius:8px;padding:8px 12px;background:white;color:inherit;cursor:pointer}
+button:hover,select:hover{border-color:#20715e}button:disabled{opacity:.5;cursor:default}
+.photo{position:relative;width:100%;padding:0;background:#151b19;border:0;border-radius:0}
+img{display:block;width:100%;object-fit:contain}.photo img{aspect-ratio:16/9}
+.photo span{position:absolute;bottom:9px;right:10px;background:#18201fba;color:white;border-radius:5px;font-size:12px;padding:3px 8px}
+.info{padding:15px 17px 8px;flex:1}h2{font-size:18px;margin:0 0 7px}em{font:600 15px monospace;color:#12715c;margin-right:10px}
+small{display:block;margin-top:10px;font-size:12px}a{color:#136652}
+.controls{padding:8px 17px 16px;display:flex;gap:8px;flex-wrap:wrap}.controls>*{flex:auto;min-width:0}input{width:100%;cursor:text}
+.primary,.chosen .pick{color:white;background:#156453;border-color:#156453}
+footer{position:sticky;bottom:0;background:#fffffff7;border-top:1px solid #d6dbd5;padding:14px 0;z-index:1}
+footer>div,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#count,.space{flex:1}
+dialog{border:none;border-radius:14px;padding:20px;max-width:min(94vw,660px);color:inherit}
+dialog::backdrop{background:#111b19cb}#zoom{width:min(96vw,1360px);max-width:96vw;background:#151b19;color:white}
+#zoom img{height:65vh;margin:10px 0}#zoom button{background:#25332f;border-color:#485a55}
+textarea{width:100%;cursor:text;resize:vertical;margin:10px 0}#notice{color:#136652}
+@media(max-width:600px){header{padding-top:18px}#count{flex-basis:100%}footer{padding:8px 0}.row{gap:6px}#zoom img{height:50vh}}
+details{min-width:0;flex:1;max-width:100%}
+summary{cursor:pointer;padding:8px 10px;border:1px solid #cdd8d4;border-radius:8px;overflow-wrap:anywhere}
+.controls{align-items:start}.controls details[open]{flex-basis:100%}
+.uses{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.uses button{padding:5px 8px;font-size:14px}.uses [aria-pressed=true]{background:#d8f1e7;border-color:#14725b}
+</style>
+<header><b>MOVIE STILL FINDER</b><h1 id="title"></h1><p id="intro"></p><p id="style"></p></header>
+<main></main>
+<footer><div><strong id="count" aria-live="polite"></strong><button id="reset"></button><button id="review" class="primary"></button></div></footer>
+<dialog id="zoom"><div class="row"><strong class="space"></strong><button id="close">✕</button></div><img alt=""><div class="row"><button id="prev">←</button><button id="next">→</button><span class="space"></span><button id="toggle"></button></div></dialog>
+<dialog id="result"><h2></h2><p></p><textarea readonly rows="6"></textarea><div class="row"><button id="back"></button><button id="copy" class="primary"></button></div><p id="notice" role="status"></p></dialog>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const $=q=>document.querySelector(q), data=JSON.parse($('#data').textContent), cards=data.cards
+const t=(zh,en)=>data.zh?zh:en, label=i=>String(i+1).padStart(2,'0')
+document.documentElement.lang=t('zh-CN','en')
+document.title=$('#title').textContent=data.title||t('挑选剧照','Choose your stills')
+$('#intro').textContent=t('按贴合度排列 · 点图片放大，选好后复制选择发回对话。','Open an image to enlarge it. Copy your selection back to the chat.')
+if(data.style)$('#style').textContent=t('整篇风格 · ','Shared look · ')+data.style
+const chosen=new Set(), zoom=$('#zoom'),result=$('#result'), area=$('textarea')
+let current=0
+const kinds=['article','cover','social','slide','reference']
+const names=t(['正文','封面','朋友圈','PPT','拍摄参考'],['Article','Cover','Social post','Slide','Shot reference'])
+const order=[...new Set([...data.placements,...kinds])]
+function uses(c){
+ const values=[...c.node.querySelectorAll('.uses button[aria-pressed=true]')].map(b=>b.textContent)
+ const custom=c.node.querySelector('input').value.trim()
+ if(custom)values.push(custom)
+ return values
+}
+const action=i=>chosen.has(i)?t('✓ 已选','✓ Selected'):t('选这张','Select')
+function update(){
+ $('#count').textContent=t('已选 ','Selected ')+chosen.size+' / '+cards.length
+ $('#review').disabled=$('#reset').disabled=!chosen.size
+ cards.forEach((c,i)=>{
+  c.node.classList.toggle('chosen',chosen.has(i))
+  const b=c.node.querySelector('.pick')
+  b.textContent=action(i);b.setAttribute('aria-pressed',chosen.has(i))
+ })
+ $('#toggle').textContent=action(current)
+}
+function pick(i){
+ if(chosen.has(i)){chosen.delete(i);cards[i].reset()}
+ else{chosen.add(i);if(!uses(cards[i]).length)cards[i].node.querySelector('details').open=true}
+ update()
+}
+function show(i){
+ current=(i+cards.length)%cards.length
+ const c=cards[current]
+ $('#zoom img').src=c.node.querySelector('img').src
+ $('#zoom img').alt=c.film
+ $('#zoom strong').textContent=label(current)+' · '+c.film+' · '+c.size
+ $('#toggle').textContent=action(current)
+ if(!zoom.open)zoom.showModal()
+}
+cards.forEach((c,i)=>{
+ const el=c.node=document.createElement('article')
+ el.innerHTML='<button class="photo"><img><span></span></button><div class="info"><h2></h2><p class="muted"></p><p class="why"></p><small></small></div><div class="controls"><details><summary></summary><div class="uses"></div><input maxlength="80"></details><button class="pick"></button></div>'
+ const q=s=>el.querySelector(s)
+ q('img').src='data:image/jpeg;base64,'+c.image
+ q('img').alt=c.film
+ q('.photo span').textContent=t('放大 ↗','Zoom ↗')
+ q('.photo').onclick=()=>show(i)
+ const num=document.createElement('em');num.textContent=label(i)
+ q('h2').append(num,c.film)
+ q('.muted').textContent=c.context;q('.why').textContent=c.reason
+ q('small').textContent=[c.tag,c.size].filter(Boolean).join(' · ')
+ if(c.source){
+  const a=document.createElement('a');a.href=c.source;a.target='_blank';a.rel='noopener noreferrer'
+  a.textContent=t('查看出处 ↗','Source ↗');q('small').append(' · ',a)
+ }
+ const details=q('details'), summary=q('summary')
+ function refresh(){
+  summary.textContent=uses(c).join(' + ')||t('选择用途','Choose use')
+ }
+ c.reset=()=>{
+  details.open=false
+  q('input').value=''
+  q('.uses').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',
+    data.placements.length===1&&data.placements[0]===b.dataset.kind))
+  refresh()
+ }
+ order.forEach(key=>{
+  const b=document.createElement('button')
+  b.dataset.kind=key;b.textContent=names[kinds.indexOf(key)]
+  b.onclick=()=>{
+   b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')
+   refresh()
+   if(!chosen.has(i)&&uses(c).length)pick(i)
+  }
+  q('.uses').append(b)
+ })
+ q('input').placeholder=t('其他用途或具体位置','Other use or position')
+ q('input').oninput=()=>{refresh();if(!chosen.has(i)&&uses(c).length)pick(i)}
+ c.reset()
+ q('.pick').onclick=()=>pick(i)
+ $('main').append(el)
+})
+$('#reset').textContent=t('清空选择','Clear')
+$('#reset').onclick=()=>{chosen.clear();cards.forEach(c=>c.reset());update()}
+$('#review').textContent=t('核对选择 →','Review →')
+$('#review').onclick=()=>{
+ const lines=[t('选图批次 ','Batch ')+data.batch]
+ for(const i of chosen){
+  const c=cards[i], labels=uses(c)
+  const field=c.node.querySelector('input')
+  if(!labels.length||field.value.includes(' + ')){
+   c.node.querySelector('details').open=true
+   c.node.scrollIntoView({block:'center'})
+   field.setCustomValidity(t('请选用途或填写位置，请勿输入空格加号空格','Select a use or enter a position without the + separator'))
+   field.reportValidity();field.setCustomValidity('');return
+  }
+  const value=labels.join(' + ')
+  lines.push(label(i)+' · '+c.film+' ['+c.id+'] → '+value)
+ }
+ area.value=lines.join('\n');$('#notice').textContent='';result.showModal()
+}
+$('#result h2').textContent=t('核对选图和用途','Check your selection')
+$('#result p').textContent=t('复制后粘贴回对话，助手才会收到。网页不会自动发送或发布。','Paste the copied text into the chat. Nothing is sent automatically.')
+$('#back').textContent=t('继续挑选','Back');$('#back').onclick=()=>result.close()
+$('#copy').textContent=t('复制选择','Copy selection')
+$('#copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(area.value);$('#notice').textContent=t('已复制，请回到对话粘贴。','Copied. Paste into the chat.')}
+ catch{area.focus();area.select();$('#notice').textContent=t('文字已选中，请手动复制。','Text selected. Copy manually.')}
+}
+$('#close').onclick=()=>zoom.close()
+$('#prev').onclick=()=>show(current-1);$('#next').onclick=()=>show(current+1)
+$('#toggle').onclick=()=>pick(current)
+zoom.onkeydown=e=>{if(e.key==='ArrowLeft')show(current-1);if(e.key==='ArrowRight')show(current+1)}
+update()
+</script></html>

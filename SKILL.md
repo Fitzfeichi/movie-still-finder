@@ -1,19 +1,13 @@
 ---
 name: movie-still-finder
 description: >-
-  Find film and TV stills from a scene description, a feeling, or a line
-  of dialogue, and deliver sourced, numbered candidates for articles, social posts,
-  presentations, covers and filmmaking references.
-  Use when the user asks for 剧照 / 电影剧照 / 电视剧剧照 / 剧集截图 / 电影截图 / 影视截图 / 影片帧 / 文章配图 / 朋友圈剧照 / PPT 剧照配图 / 封面 / 影视创作参考 /
-  movie still / TV still / episode screenshot / film frame / screencap / "find a frame where ..." / "illustrate this
-  paragraph", or wants to verify whether a quoted line really occurs in a film or TV series. Covers
-  fact-checking, source scouting, batch download, numbered contact sheets,
-  visual frame picking, cropping burned-in subtitles, and subtitle compositing.
-  Agent-agnostic: no account, no API key, no browser login, no paid service.
-  Requires Python 3.9+ and Pillow only. Meme lookup is an optional appendix.
+  Find and verify real movie and TV stills from a feeling, scene, title, episode or quoted line.
+  Use for film frames, screencaps, 剧照、影视截图、台词核实及用影视画面为文章、朋友圈、PPT 或封面配图。
+  Search sources, show a local shortlist and deliver selected images with provenance.
+
 license: MIT
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   displayName: "Movie Still Finder"
   scope: agent-agnostic
   category: media
@@ -58,6 +52,14 @@ For multiple uses, reuse the same verified pool and budget. Explain the best
 fit and trade-off per use. Reuse a frame if appropriate. See [workflow](references/workflow.md)
 for comparisons. Usage does not change the approval profile or authorize edits.
 
+For multiple images in one article, include one optional question in the same
+round: “Keep a consistent look across the article, or let each section set
+its own mood?” Ask even for an otherwise complete multi-image brief unless
+already answered or delegated. Skip for one placement with many alternatives.
+When delegated or skipped, follow the section by default. If yes, infer one
+short style from the article or first pick (palette, light, framing). Reuse it
+for every placement and review the sequence together. Preserve scene accuracy.
+
 Before searching, use the brief and earlier answers. For a clear request
 (such as a specific shot), start directly. For an open theme, ask once in
 the user's language, only about missing choices that affect the search.
@@ -71,7 +73,7 @@ Wait for their reply before probing or downloading. Accept partial answers.
   Ask optionally about readers only when cultural references are in scope.
 - Offer “你直接帮我决定” / “Choose for me”. Fill unspecified choices with
   defaults, assume general readers and proceed. Keep explicit constraints and
-  editorial approvals. Apply the chosen mode to grab, frames and shortlist.
+  human approvals. Apply the chosen mode to grab, frames and shortlist.
 - In mixed searches, aim for 3 of each in standard, split other targets
   roughly evenly, and adjust for quality without double-counting. Label each
   group. An obscure title can work visually. For references prefer stories
@@ -124,8 +126,11 @@ with a real URL. Repeat `--page` for more sources. See [setup](README.md).
   After visual review add `--tag p1_02=clean --tag p2_03=subtitles,logo`
   using real IDs. Use clean only for an unobstructed shot, promo for publicity,
   collage for multiple panels, uncertain if unclear. Add `--zh` for Chinese.
-  Use its URLs and `shortlist_1.jpg` instead of reading every manifest item.
-  Show tags, size, source, scene context and relevance for each recommendation.
+  For every interactive shortlist, prepare the [visual brief](references/workflow.md)
+  and include `--brief ./work/brief.json` in that command. Score only inspected
+  images in the background. Never ask users to rate or fill out JSON. Small
+  previews are for screening. Check the resulting full images against the notes.
+  Replace failed matches or switch sources before sharing the gallery.
   Preserve visible marks in the notes. Separate promotional backups.
   Describe only these picks. Inspect full sizes for finalists or ambiguous details.
   Stop searching when enough verified choices fit. For all originals use
@@ -141,11 +146,15 @@ Reopen final images and check width (default 1000 px minimum).
 
 ## 5. Selection and delivery
 
-Default `minimal.json` allows visual auto-selection. For editorial work pass
-`--profile profiles/editorial-wechat.json` to grab/frames and deliver.
-It adds human approval, all originals and a 2.35:1 comparison sheet.
+Use minimal for visual auto-selection. “Let me pick” or “我自己选” means `--profile profiles/manual.json`. Reserve `--profile profiles/editorial-wechat.json` for explicit editorial delivery with all candidates and a 2.35:1 cover comparison. Choose before searching. Pass the same profile to grab/frames and deliver. Use an empty or new destination. Both human workflows require approval of selections and separate approval of edits.
 
-1. Show numbered picks with reasons. **Wait for the editor.** Clarify ambiguous
+Set top-level `placements` in brief.json from the request (article, cover, social, slide, reference). One use is preselected. Omit if unknown. Use `shortlist --zh` for Chinese. For copied gallery replies, split each use string on ` + ` into that pick’s `placements` array, preserving order and displayed wording, e.g. `["Slide", "Social post"]`. For free text, check IDs and uses against the current gallery. Never deliver a preview without its original.
+
+1. Send the local `gallery.html` link, not inline images. It includes zoom,
+   notes, sources and placement controls. Ask the editor to copy the reviewed
+   choices back to chat. Check the current batch, IDs and uses before recording.
+   Opening or copying alone does not grant approval. Use inline images only on
+   request. If local HTML is inaccessible, offer a numbered text list. **Wait for the editor.** Clarify ambiguous
    IDs and placements. For changed requests or more options, run
    `python scripts/still.py review ./work reset`, retain candidates and wait again.
 2. Prepare [picks.json](examples/sample-picks.json) with real IDs, titles, placements

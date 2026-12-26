@@ -1,11 +1,14 @@
 # Profiles
 
+Use minimal for visual auto-selection. “Let me pick” or “我自己选” means `--profile profiles/manual.json`. Reserve `--profile profiles/editorial-wechat.json` for explicit editorial delivery with all candidates and a 2.35:1 cover comparison. Choose before searching. Pass the same profile to grab/frames and deliver. Use an empty or new destination. Both human workflows require approval of selections and separate approval of edits.
+
 Profiles control **behaviour preferences**, not compliance. They are plain JSON
 (parsed with the standard library — no PyYAML, no extra dependency).
 
 | Profile | Use it when |
 |---|---|
 | `minimal.json` (default) | You want a general-purpose pipeline that makes no assumptions about how images are chosen. |
+| `manual.json` | Pick images yourself without a required cover. |
 | `editorial-wechat.json` | You are illustrating a Chinese long-form article and want a human editor's workflow: numbered previews, human selection, keep every candidate, mandatory fact-check, cover-crop comparison. |
 
 ```bash

@@ -1,10 +1,20 @@
 # Movie Still Finder
 
-**What does it feel like to be twenty and unsure what comes next?**
-
-Give your AI assistant a paragraph, a mood or a line of dialogue. It searches films and TV shows for real frames, shows you a numbered shortlist and explains how each image fits. You can start without a title in mind.
-
 [简体中文](README.zh-CN.md) · [Search choices](#search-choices) · [Get started](#get-started)
+
+[![CI](https://github.com/Fitzfeichi/movie-still-finder/actions/workflows/ci.yml/badge.svg)](https://github.com/Fitzfeichi/movie-still-finder/actions/workflows/ci.yml) ![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB) [![MIT](https://img.shields.io/badge/Code-MIT-blue)](LICENSE) [![Stars](https://img.shields.io/github/stars/Fitzfeichi/movie-still-finder)](https://github.com/Fitzfeichi/movie-still-finder/stargazers)
+
+**What would you put under the line “So, what are you doing after graduation?”**
+
+Give your AI assistant a paragraph, a feeling or a line of dialogue. Movie Still Finder finds real film and TV stills, explains why each one fits and links back to the source. No title needed.
+
+> Find six stills for an article about feeling lost at twenty, written for college students. Favor well-known films from around the world. Make the feeling clear at a glance. Let me pick.
+
+![Local gallery with the first three frames, scene notes, sources and placement controls](examples/gallery-en.png)
+
+**I’d put the aquarium shot right below the question.** Benjamin is home from college. Everyone wants to know his plans. He stares through the glass at the fish. Even if you’ve never seen *The Graduate*, you can feel the silence.
+
+Zoom in, choose one or more uses per frame and copy your choices back to chat. Or just say “Use the first shot in the essay and try the fourth as a cover with room for a title on the left.”
 
 ## One idea, five uses
 
@@ -12,7 +22,7 @@ Give your AI assistant a paragraph, a mood or a line of dialogue. It searches fi
 
 For an essay, a young man staring through a fish tank captures the pause before answering a difficult question. For a slide, moving the subject to the right leaves room for a headline.
 
-![Chinese layout study showing an essay, a social post, an opening slide, a cover and a short film reference](examples/five-uses.png)
+![Layout study showing an essay, a social post, an opening slide, a cover and a short film reference](examples/five-uses-en.png)
 
 These mockups use one candidate pool. The skill supplies frames, recommendations and sources. The layouts show how a writer or designer might use them.
 
@@ -29,34 +39,20 @@ For an open request like “Find a still about rebellion”, the assistant asks 
 
 Say **“Choose for me”** to keep your stated preferences and fill in the rest. The default is a general audience, any region and six picks split roughly evenly between visual matches and cultural references.
 
-**Want the final say?** Ask for the editorial profile. The assistant waits for your selection and shows any crops or added subtitles for approval. In the default profile it can choose after visual review.
+For multiple placements in one article, the assistant asks whether to keep a shared look or follow each section. One image with multiple alternatives skips this question.
 
-## From a graduation essay to six choices
+**Who makes the call?** Say “Let me pick” to get a local gallery. It waits for your reply and sends nothing automatically. Review crops or added subtitles before delivery. You can also let the assistant choose after inspecting the images.
 
-> Find a still about feeling lost around age twenty for an article aimed at college students. Prioritize well-known international films. Use standard mode and make the feeling obvious.
+### Six frames for the graduation essay
 
-The request is specific enough to start. Click any still to see the source gallery.
+The gallery above opens with three shots from *The Graduate* — the aquarium, the journey home and the view through a window. The next three take the essay in different directions.
 
-| 01 · The Graduate | 02 · The Graduate |
-|---|---|
-| [![Behind the aquarium](examples/stills/aquarium.jpg)](https://film-grab.com/2011/02/22/the-graduate/) | [![On the way home](examples/stills/homecoming.jpg)](https://film-grab.com/2011/02/22/the-graduate/) |
-| Behind the aquarium | On the way home |
+| 04 · The Graduate | 05 · Good Will Hunting | 06 · Lady Bird |
+|---|---|---|
+| [![A suit and a blank wall](examples/stills/wall.jpg)](https://film-grab.com/2011/02/22/the-graduate/) | [![Alone among books](examples/stills/room.jpg)](https://film-grab.com/2017/01/11/good-will-hunting/) | [![Two friends on the floor](examples/stills/friends.jpg)](https://film-grab.com/2019/03/08/lady-bird/) |
+| Space for a headline | Alone with your thoughts | Lost together |
 
-| 03 · Good Will Hunting | 04 · The Graduate |
-|---|---|
-| [![Alone among books](examples/stills/room.jpg)](https://film-grab.com/2017/01/11/good-will-hunting/) | [![A suit and a blank wall](examples/stills/wall.jpg)](https://film-grab.com/2011/02/22/the-graduate/) |
-| Alone among books | A suit and a blank wall |
-
-| 05 · Lady Bird | 06 · The Graduate |
-|---|---|
-| [![Two friends on the floor](examples/stills/friends.jpg)](https://film-grab.com/2019/03/08/lady-bird/) | [![Watching the crowd](examples/stills/window.jpg)](https://film-grab.com/2011/02/22/the-graduate/) |
-| Two friends on the floor | Watching the crowd |
-
-**For a paragraph about being asked what comes next, choose the aquarium shot from The Graduate.** Benjamin has come home from college. Everyone around him is interested in his future, but his gaze settles on the fish tank.
-
-> Use the first shot in the essay. Try the fourth as a wide cover with room for a title on the left.
-
-You can also ask for a more contemporary campus setting. Earlier candidates stay available.
+<a id="rebellion"></a>
 
 ## Rebellion in a confrontation or a staircase?
 
@@ -69,9 +65,11 @@ For family conflict, the gestures in the first image carry the idea. For an essa
 
 > The world he grew up in was a television set. Now he has found the exit.
 
-## Three placements in a published WeChat essay
+<a id="story"></a>
 
-An essay about living without a reset button begins with game characters trapped in a loop and ends with the way memories soften pain. In an earlier editorial workflow the author chose three of nine candidates.
+## How three stills tell one story
+
+What if life had a reset button? For a published personal essay, the writer chose three of nine stills. The cover poses the question, the second image marks a turning point, and the last gives the reader a moment to sit with the ending.
 
 ### Cover · Everything Everywhere All at Once
 
@@ -103,15 +101,18 @@ You receive selected images and a source list with page links, image URLs and pr
 
 ## Get started
 
-Place the entire `movie-still-finder` folder in your assistant's skills directory or ask it to read the folder's `SKILL.md`. Your assistant needs web search and local command execution. You or a vision model can inspect the images. The default workflow requires no gallery account or API key.
-
-Ask your assistant to install dependencies and run the offline check, or use Python 3.9+ in the project folder.
+**Using Codex?** Run this in PowerShell or your terminal to install the skill for all your projects.
 
 ```bash
-python -m pip install -r requirements.txt
-python scripts/still.py verify
+git clone https://github.com/Fitzfeichi/movie-still-finder.git "$HOME/.agents/skills/movie-still-finder"
 ```
 
-Look for `PASS: offline pipeline`. Live searches require internet access.
+With Git and Python 3.9+ installed, try this first prompt.
+
+> Use movie-still-finder. Check and install any missing dependencies, then find a still for an article about graduation. Let me pick.
+
+Using another assistant with web search and local tools? Ask it to read `SKILL.md` in the cloned folder.
 
 Click individual frames to visit the FilmGrab source galleries. Check usage rights before publishing. The [MIT code license](LICENSE) excludes film stills.
+
+Still looking for the right shot? [Share a public example](https://github.com/Fitzfeichi/movie-still-finder/issues) with the line you wanted to illustrate and what the results missed.

@@ -1,9 +1,35 @@
 # End-to-end workflow
 
+Use minimal for visual auto-selection. “Let me pick” or “我自己选” means `--profile profiles/manual.json`. Reserve `--profile profiles/editorial-wechat.json` for explicit editorial delivery with all candidates and a 2.35:1 cover comparison. Choose before searching. Pass the same profile to grab/frames and deliver. Use an empty or new destination. Both human workflows require approval of selections and separate approval of edits.
+
+Set top-level `placements` in brief.json from the request (article, cover, social, slide, reference). One use is preselected. Omit if unknown. Use `shortlist --zh` for Chinese. For copied gallery replies, split each use string on ` + ` into that pick’s `placements` array, preserving order and displayed wording, e.g. `["Slide", "Social post"]`. For free text, check IDs and uses against the current gallery. Never deliver a preview without its original.
+
 [Simplified Chinese](workflow.zh-CN.md) · [Skill](../SKILL.md) · [Overview](../README.md)
 
 Self-contained SOP. An agent that reads only this file and `SKILL.md` can run a
 complete job. Other reference files add detail on demand.
+
+## Local gallery
+
+Write work/brief.json in the reader's language. Exclude wrong titles, conflicting
+actions and near duplicates first. Use one card per real ID. Rate visible cues,
+story fit and placement 0–2 (weak to strong). Weights are 5/3/2, ties keep input
+order. Only for a unified article reuse a shared style and rate style_fit
+(weight 2). Otherwise set unified to false and omit style and style_fit.
+Keep scores internal. Include the visual or cultural group in the reason.
+
+```json
+{"title":"二十岁的迷茫","unified":true,"style":"低饱和，自然光",
+ "cards":{"p1_02":{"film":"毕业生","context":"本杰明毕业后坐飞机回家。",
+ "reason":"茫然的眼神适合放在被问起毕业打算的段落。",
+ "visual":2,"context_fit":2,"use":2,"style_fit":1}}}
+```
+
+`python scripts/still.py shortlist ./work p1_02 --brief ./work/brief.json --tag p1_02=clean --zh`
+
+Omit --zh for English. Use the same network options as grab. Check the
+originals before linking gallery.html. Keep one folder per placement and
+review the full sequence together before delivery.
 
 ## Comparing uses
 
@@ -72,12 +98,11 @@ away subtitles in the preview). `still.py grab` and `still.py sheet` do this.
 
 Start with the first page. Check the next only when needed. Use the current manifest's
 `preview.pages` for IDs and `preview.duplicates` for repeated files. Run `shortlist`
-on visually chosen IDs for a compact sheet with source links. Never treat it as approval.
+on visually chosen IDs with the brief below for a local gallery. Never treat it as approval.
 See [search budgets](../SKILL.md) for targets and stop rules.
 
-**8. VISUAL PICK — cannot be skipped.** Show the sheet to a vision-capable model
-or the human and ask which number matches the scene. Resolve "first row, second
-column" against the actual sheet layout, never against filesystem order. In editorial mode, show reasons and wait for the user's selection.
+**8. VISUAL PICK — cannot be skipped.** Inspect sheets internally and send the local gallery to the editor. Resolve "first row, second
+column" against the actual sheet layout, never against filesystem order. In either human workflow, show reasons and wait for the user's selection.
 Prepare picks with planned edit names. Use `review ./work select` with the actual reply.
 For new options reset approval with `review ./work reset` and keep the old batch.
 
@@ -93,7 +118,7 @@ done.
 **11. Visual re-check of the single file.** People, orientation, residual text,
 over-cropping, width >= 1000 px, file opens correctly.
 
-If using the editorial profile, show changed files and wait for explicit approval
+If human approval is required, show changed files and wait for explicit approval
 before `review ./work edits`. Originals need only the selection. See [delivery](delivery.md).
 
 **12. Deliver + provenance + log.** `still.py deliver` writes selected images,

@@ -1,10 +1,20 @@
 # Movie Still Finder · 影视剧照检索助手
 
-**写到“二十岁的迷茫”，你会配一张什么图？**
+[English](README.md) · [怎么选图](#开始前怎么选) · [安装和使用](#安装和使用)
 
-把一段文字、一种感觉或一句台词交给 AI 助手。它会从电影和电视剧里找真实画面，给你一组带编号的剧照，讲清每张图的故事、为什么适合你，以及去哪里核对出处。你不用先想好片名。
+[![CI](https://github.com/Fitzfeichi/movie-still-finder/actions/workflows/ci.yml/badge.svg)](https://github.com/Fitzfeichi/movie-still-finder/actions/workflows/ci.yml) ![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB) [![MIT](https://img.shields.io/badge/Code-MIT-blue)](LICENSE) [![Stars](https://img.shields.io/github/stars/Fitzfeichi/movie-still-finder)](https://github.com/Fitzfeichi/movie-still-finder/stargazers)
 
-[English](README.md) · [开始前怎么选](#开始前怎么选) · [安装和使用](#安装和使用)
+**写到“毕业以后，你打算做什么？”该配一张什么图？**
+
+把一段文字、一种感觉或一句台词交给 AI 助手。即使想不起片名，它也能帮你从电影和电视剧里找真实剧照，讲清每张图为什么合适，附上出处。
+
+> 给大学生写一篇毕业季文章。找 6 张一眼就能看出二十岁那种迷茫的剧照，优先海外知名作品。我自己选。
+
+![本地选图页，前三张候选附有画面背景、推荐理由和用途选择](examples/gallery-zh.png)
+
+**我会把鱼缸这张放在问题下面。** 本杰明刚毕业回家，身边的人都关心他的前途。他却隔着玻璃望着鱼。即使没看过《毕业生》，读者也能感到他一时答不上来。
+
+点开图片看细节，勾选一个或多个用途，核对后把选择复制回对话。你也可以直接说“第一张放正文，第四张试做封面，左边留标题”。
 
 ## 同一个主题，五种用法
 
@@ -29,36 +39,20 @@
 
 不想逐项选，回一句 **“你直接帮我决定”** 就可以。默认按普通读者考虑，不限地区，标准模式下直观画面和文化联想各找约 3 张。你已经指定的条件照常保留。
 
-**想亲自挑图？** 加一句“用公众号编辑模式，等我选”。助手先展示候选，等你选定再交付。需要裁剪或加字幕时，你还能先看成品再确认。通用模式下，也可以让助手看图后直接挑选。
+一篇文章要配好几张图时，助手还会问一句“整篇要统一视觉风格，还是每段按内容来？”比如选了“自然光、低饱和”，后面几个段落就会沿用这个方向。只挑一张图时不用回答。
 
-## 从一句“毕业后很迷茫”到六张候选
+**谁来定稿？** 说“我自己选”，助手会发本地选图页，等你回复。网页不会自动发送。裁剪或加字幕后，你还可以先看效果再确认。想省事就让助手看图后代选。
 
-> 帮我找一张能直观表现 20 岁左右青年迷茫状态的剧照，用作文章配图。优先海外知名作品，标准模式，读者是年轻人和大学生。
+### 毕业季文章的六张候选
 
-这次条件已经齐了。助手会直接找图，把人物的眼神、姿态和周围环境放在一起比较。下方每张图都能点开核对来源。
+前三张见页首，依次是《毕业生》里的鱼缸、返家途中和隔窗看人群。下面三张换了一个角度，你想写的是无处可去、独自消化，还是有人陪着一起迷茫？
 
-| 01 · 毕业生 | 02 · 毕业生 |
-|---|---|
-| [![隔着鱼缸发呆](examples/stills/aquarium.jpg)](https://film-grab.com/2011/02/22/the-graduate/) | [![返家途中的特写](examples/stills/homecoming.jpg)](https://film-grab.com/2011/02/22/the-graduate/) |
-| 隔着鱼缸发呆 | 返家途中的特写 |
+| 04 · 毕业生 | 05 · 心灵捕手 | 06 · 伯德小姐 |
+|---|---|---|
+| [![西装青年与空墙](examples/stills/wall.jpg)](https://film-grab.com/2011/02/22/the-graduate/) | [![独坐在堆满书的房间](examples/stills/room.jpg)](https://film-grab.com/2017/01/11/good-will-hunting/) | [![两个女孩躺在地板上](examples/stills/friends.jpg)](https://film-grab.com/2019/03/08/lady-bird/) |
+| 空墙适合放标题 | 一个人理不清思绪 | 和朋友一起发呆 |
 
-| 03 · 心灵捕手 | 04 · 毕业生 |
-|---|---|
-| [![独坐在堆满书的房间](examples/stills/room.jpg)](https://film-grab.com/2017/01/11/good-will-hunting/) | [![西装青年与空墙](examples/stills/wall.jpg)](https://film-grab.com/2011/02/22/the-graduate/) |
-| 独坐在堆满书的房间 | 西装青年与空墙 |
-
-| 05 · 伯德小姐 | 06 · 毕业生 |
-|---|---|
-| [![两个女孩躺在地板上](examples/stills/friends.jpg)](https://film-grab.com/2019/03/08/lady-bird/) | [![隔窗看人群](examples/stills/window.jpg)](https://film-grab.com/2011/02/22/the-graduate/) |
-| 两个女孩躺在地板上 | 隔窗看人群 |
-
-**如果写的是毕业后被问起打算，我会选《毕业生》里隔着鱼缸发呆的那张。** 本杰明刚毕业回家，周围的人都关心他的前途。他的目光却落在面前的鱼缸里。读者不用了解剧情，也能感受到那一刻的迟疑。
-
-你可以接着说：
-
-> 第一张放正文。第四张试裁成横版封面，左边给我留出标题的位置。
-
-也可以说“换一批，更像今天的大学校园”。上一批会保留，方便回头比较。
+<a id="rebellion"></a>
 
 ## 写“叛逆”，选争吵还是选一段楼梯？
 
@@ -70,6 +64,8 @@
 写亲子冲突，左图里三个人的目光和动作就够了。写“我想自己决定将来”，右图更含蓄。如果读者没看过《楚门的世界》，可以在图旁补一句：
 
 > 他从小生活的世界是一座摄影棚。现在，他找到了出口。
+
+<a id="wechat"></a>
 
 ## 一篇公众号文章，三张图分别放在哪里？
 
@@ -107,19 +103,18 @@
 
 ## 安装和使用
 
-把完整的 `movie-still-finder` 文件夹放进 AI 助手的技能目录，或让助手直接读取文件夹里的 `SKILL.md`。助手需要能搜索网页、运行本地命令。画面由能看图的助手或你本人核对。默认流程无需图库账号或 API 密钥。
-
-首次使用需要 Python 3.9 或更高版本和 Pillow。可以直接告诉助手：
-
-> 读取这个文件夹的 SKILL.md，帮我安装依赖，运行离线检查。通过后，给我找一张适合毕业季文章的剧照，等我选。
-
-自己安装时，在项目文件夹里运行：
+**用 Codex？** 在 PowerShell 或终端运行这一行，安装到个人技能目录。
 
 ```bash
-python -m pip install -r requirements.txt
-python scripts/still.py verify
+git clone https://github.com/Fitzfeichi/movie-still-finder.git "$HOME/.agents/skills/movie-still-finder"
 ```
 
-看到 `PASS: offline pipeline` 表示本地检查通过。实际找图还需要联网。
+首次使用时，直接告诉 Codex（需要 Git 和 Python 3.9+）
+
+> 用 movie-still-finder，先帮我检查并安装缺少的依赖，再找一张适合毕业季文章的剧照。我自己选。
+
+其他支持 Skill 的助手可以直接读取仓库里的 `SKILL.md`。
 
 本页剧照来自 FilmGrab。点击单张剧照可回到作品图库。公开使用前请确认相应许可，剧照不在 [MIT 代码许可](LICENSE) 范围内。
+
+有一句话总找不到合适的画面？欢迎在 [Issues](https://github.com/Fitzfeichi/movie-still-finder/issues) 留下可公开的需求和你希望看到的画面。

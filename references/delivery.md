@@ -1,5 +1,9 @@
 # Delivery, provenance and copyright
 
+Use minimal for visual auto-selection. “Let me pick” or “我自己选” means `--profile profiles/manual.json`. Reserve `--profile profiles/editorial-wechat.json` for explicit editorial delivery with all candidates and a 2.35:1 cover comparison. Choose before searching. Pass the same profile to grab/frames and deliver. Use an empty or new destination. Both human workflows require approval of selections and separate approval of edits.
+
+Set top-level `placements` in brief.json from the request (article, cover, social, slide, reference). One use is preselected. Omit if unknown. Use `shortlist --zh` for Chinese. For copied gallery replies, split each use string on ` + ` into that pick’s `placements` array, preserving order and displayed wording, e.g. `["Slide", "Social post"]`. For free text, check IDs and uses against the current gallery. Never deliver a preview without its original.
+
 [Simplified Chinese](delivery.zh-CN.md) · [Skill](../SKILL.md) · [Overview](../README.md)
 
 ## Two layouts
@@ -17,7 +21,8 @@ delivery/
 ```
 delivery/
   selected/         the picked images (may be renamed, cropped, sampled)
-  all-candidates/   EVERY candidate including selected originals, untouched, grouped by source
+  all-candidates/   downloaded originals grouped by source
+  previews/         unpromoted small images, when present
   cover_compare.jpg 2.35:1 crop comparison of the picks
   manifest.json
 ```
@@ -34,7 +39,7 @@ Rules:
   retained. Do not tidy up for the sake of neatness.
 - No script in this repository calls a delete operation.
 - State the two folders and their counts in the delivery text, and explicitly
-  say the human can pick again from `all-candidates/`.
+  include any `previews/` separately. Shortlist again before using a preview.
 
 ## picks.json
 

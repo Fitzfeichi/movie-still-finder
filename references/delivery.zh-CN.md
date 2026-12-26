@@ -1,5 +1,9 @@
 # 交付、来源与版权
 
+默认由助手看图后代选。用户说“我自己选”或“等我选”，即使只要一张图，也用 `--profile profiles/manual.json`。明确需要公众号编辑交付时才用 `--profile profiles/editorial-wechat.json`，另附全量候选和 2.35:1 封面试裁对比。搜索前确定配置，取图和交付沿用同一配置，交付目录须为空或尚未创建。两种人工流程都要确认选图，改图后另行确认。
+
+按需求在 brief.json 顶层填写 `placements` 数组（article、cover、social、slide、reference）。单一用途会预选，未知时省略。中文选图页给 shortlist 加 `--zh`。用户回贴网页选择时，按 ` + ` 拆分每张图的用途，原文原序写入对应的 `placements` 数组，如 `["PPT", "朋友圈"]`。自然语言回复需对照本批次核实编号和用途。缺原图的预览不得交付。
+
 [English](delivery.md) · [中文技能说明](../SKILL.zh-CN.md) · [中文首页](../README.zh-CN.md)
 
 ## 两种布局
@@ -17,7 +21,8 @@ delivery/
 ```
 delivery/
   selected/         按选图清单交付的原图或处理版
-  all-candidates/   按来源分组的全部候选原图，含已选图片
+  all-candidates/   按来源分组的已下载原图，含已选图片
+  previews/         尚未入围的小图（如有），重新选用时先取原图
   cover_compare.jpg 精选图按 2.35:1 试裁的对比图
   manifest.json
 ```
@@ -29,7 +34,7 @@ delivery/
 - 完整的候选集要原样复制，不做过滤、重命名或去重。同一帧的不同分辨率副本属于预期情况，予以保留。
 - 中间产物（原始 HTML、编号预览图、候选目录）都要保留。不要为了整洁而清理。
 - 本仓库中没有任何脚本调用删除操作。
-- 在交付说明中写明这两个文件夹及其图片数量，并明确告知用户可以从 `all-candidates/` 重新挑选。
+- 分开报告精选、候选原图和预览的数量。改选预览时先重新执行 `shortlist`，检查原图后再确认。
 
 ## picks.json
 

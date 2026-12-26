@@ -35,7 +35,11 @@ jobs:
           python scripts/still.py rules --profile profiles/editorial-wechat.json
 
       - name: Offline end-to-end test
-        run: python tests/test_offline.py
+        run: |
+          python tests/test_offline.py
+          python tests/test_gallery.py
+          python -m unittest discover -s tests -p test_release.py
+          python tests/test_traffic.py
 
       - name: Portability and secrets scan
         run: python tests/test_portability.py
