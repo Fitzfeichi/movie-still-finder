@@ -4,6 +4,8 @@
 
 [![CI](https://github.com/Fitzfeichi/movie-still-finder/actions/workflows/ci.yml/badge.svg)](https://github.com/Fitzfeichi/movie-still-finder/actions/workflows/ci.yml) ![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB) [![MIT](https://img.shields.io/badge/Code-MIT-blue)](LICENSE) [![Stars](https://img.shields.io/github/stars/Fitzfeichi/movie-still-finder)](https://github.com/Fitzfeichi/movie-still-finder/stargazers)
 
+This project is free and open source. If it helps you find just the right still, [a ⭐ on GitHub](https://github.com/Fitzfeichi/movie-still-finder) is the best encouragement you can give its creator.
+
 **What would you put under the line “So, what are you doing after graduation?”**
 
 Give your AI assistant a paragraph, a feeling or a line of dialogue. Movie Still Finder finds real film and TV stills, explains why each one fits and links back to the source. No title needed.

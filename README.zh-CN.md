@@ -4,6 +4,8 @@
 
 [![CI](https://github.com/Fitzfeichi/movie-still-finder/actions/workflows/ci.yml/badge.svg)](https://github.com/Fitzfeichi/movie-still-finder/actions/workflows/ci.yml) ![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB) [![MIT](https://img.shields.io/badge/Code-MIT-blue)](LICENSE) [![Stars](https://img.shields.io/github/stars/Fitzfeichi/movie-still-finder)](https://github.com/Fitzfeichi/movie-still-finder/stargazers)
 
+这是一个免费开源的项目。如果它帮你找到了一张恰到好处的剧照，欢迎送它[一颗 ⭐](https://github.com/Fitzfeichi/movie-still-finder)，这是对作者最好的鼓励。
+
 **写到“毕业以后，你打算做什么？”该配一张什么图？**
 
 把一段文字、一种感觉或一句台词交给 AI 助手。即使想不起片名，它也能帮你从电影和电视剧里找真实剧照，讲清每张图为什么合适，附上出处。
